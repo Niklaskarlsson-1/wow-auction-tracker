@@ -1,0 +1,45 @@
+# Fetches the auction house once an hour and stores it in the production database.
+# The free Render tier sleeps when idle, so the schedule lives here instead of in the server.
+# Needs the repository secrets DATABASE_URL, BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET.
+name: Fetch auction house
+
+on:
+  schedule:
+    # A few minutes past every hour, after Blizzard has published the new data.
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+      BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+      BLIZZARD_REGION: eu
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BLIZZARD_CLIENT_ID" ] || [ -z "$BLIZZARD_CLIENT_SECRET" ]; then
+            echo "Secrets are not set yet, skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.config.outputs.ready == 'true'
+      - run: npm run ingest
+        if: steps.config.outputs.ready == 'true'

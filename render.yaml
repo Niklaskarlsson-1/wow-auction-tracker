@@ -1,0 +1,27 @@
+# Render Blueprint. The database lives at Neon (free PostgreSQL that persists between deploys).
+# Prices are fetched every hour by the "Fetch auction house" GitHub Action, not by this service.
+services:
+  - type: web
+    name: auction-ledger
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build && npm run db:migrate -w server && npm run db:seed -w server
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: BLIZZARD_CLIENT_ID
+        sync: false
+      - key: BLIZZARD_CLIENT_SECRET
+        sync: false
+      - key: BLIZZARD_REGION
+        value: eu
+      - key: APP_URL
+        sync: false

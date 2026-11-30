@@ -1,0 +1,26 @@
+{
+  "name": "wow-auction-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "setup": "npm install && npm run db:setup",
+    "dev": "concurrently -k -n db,server,client -c gray,blue,magenta \"npm run db:start -w server\" \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm start -w server",
+    "ingest": "npm run ingest -w server",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
+    "test": "npm test -w shared && npm test -w server && npm test -w client",
+    "db:setup": "npm run db:setup -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String         @id @default(cuid())
+  /// Battle.net account id (the "sub" claim). Users never set a password here.
+  battlenetId String         @unique
+  battletag   String
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  sessions    Session[]
+  watchlist   WatchedItem[]
+  alerts      Alert[]
+  recipes     Recipe[]
+  notifications Notification[]
+}
+
+/// Only a hash of the session token is stored, so a leaked database contains no valid sessions.
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+/// Item metadata from Blizzard's item API, fetched once per item and cached.
+model Item {
+  id         Int      @id
+  name       String
+  quality    String
+  icon       String?
+  itemClass  String   @default("")
+  fetchedAt  DateTime @default(now()) @db.Timestamptz(3)
+}
+
+/// One fetch of the commodity auction house. Blizzard updates it about once an hour.
+model Snapshot {
+  id           Int      @id @default(autoincrement())
+  region       String
+  source       String
+  /// When Blizzard generated the data (Last-Modified). Unique, so the same data is never stored twice.
+  takenAt      DateTime @db.Timestamptz(3)
+  auctionCount Int
+  itemCount    Int
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  prices       HourlyPrice[]
+
+  @@unique([region, takenAt])
+}
+
+/// Latest price for every item in the most recent snapshot, used for search and listings.
+model LatestPrice {
+  itemId      Int      @id
+  minPrice    BigInt
+  medianPrice BigInt
+  quantity    BigInt
+  auctions    Int
+  /// Median price × quantity, used to rank items by how much gold moves through them.
+  marketValue BigInt
+  takenAt     DateTime @db.Timestamptz(3)
+
+  @@index([marketValue(sort: Desc)])
+}
+
+/// Hourly history for tracked items. Pruned after a while and kept as daily rollups.
+model HourlyPrice {
+  snapshotId  Int
+  snapshot    Snapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  itemId      Int
+  takenAt     DateTime @db.Timestamptz(3)
+  minPrice    BigInt
+  medianPrice BigInt
+  quantity    BigInt
+
+  @@id([snapshotId, itemId])
+  @@index([itemId, takenAt])
+}
+
+model DailyPrice {
+  itemId         Int
+  day            DateTime @db.Date
+  minPrice       BigInt
+  avgMedianPrice BigInt
+  maxPrice       BigInt
+  avgQuantity    BigInt
+
+  @@id([itemId, day])
+}
+
+model WatchedItem {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId    Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, itemId])
+}
+
+enum AlertDirection {
+  BELOW
+  ABOVE
+}
+
+model Alert {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId          Int
+  direction       AlertDirection
+  price           BigInt
+  active          Boolean        @default(true)
+  /// Whether the condition held at the last check, so an alert fires once when the price crosses the line.
+  conditionMet    Boolean        @default(false)
+  lastTriggeredAt DateTime?      @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  notifications   Notification[]
+
+  @@index([itemId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertId   String?
+  alert     Alert?   @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  itemId    Int
+  message   String
+  readAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+}
+
+model Recipe {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  outputItemId   Int
+  outputQuantity Int
+  reagents       RecipeReagent[]
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+}
+
+model RecipeReagent {
+  recipeId String
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  itemId   Int
+  quantity Int
+  position Int
+
+  @@id([recipeId, position])
+}

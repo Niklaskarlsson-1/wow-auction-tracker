@@ -1,0 +1,30 @@
+# Runs the whole app with a database: docker compose up
+# Then open http://localhost:3001
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: auction_ledger
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d auction_ledger"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/auction_ledger
+      APP_URL: http://localhost:3001
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

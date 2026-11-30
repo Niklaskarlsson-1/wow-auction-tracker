@@ -1,0 +1,217 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { formatGold, parseGold, RANGES, type Range } from '@ah/shared';
+import { Heatmap, PriceChart } from '../components/charts.tsx';
+import { Change, Empty, ErrorBox, ItemIcon, Loading, Money } from '../components/ui.tsx';
+import { formatDateTime, QUALITY_LABEL, timeAgo } from '../lib/format.ts';
+import { useCreateAlert, useHeatmap, useHistory, useItem, useMe, useToggleWatch } from '../lib/queries.ts';
+
+export function ItemPage() {
+  const id = Number(useParams().id);
+  const [params, setParams] = useSearchParams();
+  const range = (Object.keys(RANGES) as Range[]).includes(params.get('range') as Range) ? (params.get('range') as Range) : '7d';
+  const item = useItem(id);
+  const history = useHistory(id, range);
+  const heatmap = useHeatmap(id);
+  const [showTable, setShowTable] = useState(false);
+
+  if (item.isPending) return <Loading />;
+  if (item.error || !item.data) {
+    return (
+      <div className="page narrow">
+        <ErrorBox error={item.error} />
+        <Link to="/">← Back to the market</Link>
+      </div>
+    );
+  }
+
+  const { item: info, current, stats, watched } = item.data;
+
+  return (
+    <div className="page wide">
+      <Link to="/" className="back">
+        ← Market
+      </Link>
+      <header className="item-head">
+        <ItemIcon item={info} size={56} />
+        <div>
+          <h1 className={`item-name q-${info.quality.toLowerCase()}`}>{info.name}</h1>
+          <p className="muted">
+            {QUALITY_LABEL[info.quality] ?? info.quality} · {info.itemClass || 'Commodity'}
+            {current && ` · updated ${timeAgo(current.snapshotAt)}`}
+          </p>
+        </div>
+        <WatchButton itemId={id} watched={watched} />
+      </header>
+
+      <section className="stats" aria-label="Price summary">
+        <Stat label="Lowest price now" value={<Money copper={current?.minPrice ?? null} />} sub={<Change value={stats.change24h} />} />
+        <Stat label="Median price" value={<Money copper={current?.medianPrice ?? null} />} sub="half of all units are cheaper" />
+        <Stat
+          label="Listed"
+          value={current ? current.quantity.toLocaleString('en-US') : '–'}
+          sub={current ? `in ${current.auctions} auctions` : ''}
+        />
+        <Stat label="7-day average" value={<Money copper={stats.avg7d} />} sub="of the lowest price" />
+        <Stat
+          label="30-day range"
+          value={
+            <span className="range-value">
+              <Money copper={stats.low30d} /> – <Money copper={stats.high30d} />
+            </span>
+          }
+          sub="lowest to highest"
+        />
+      </section>
+
+      <section className="card">
+        <div className="toolbar">
+          <h2>Price history</h2>
+          <div className="segmented" role="group" aria-label="Time range">
+            {(Object.keys(RANGES) as Range[]).map((r) => (
+              <button key={r} aria-pressed={r === range} onClick={() => setParams(r === '7d' ? {} : { range: r }, { replace: true })}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+        {history.isPending && <Loading />}
+        <ErrorBox error={history.error} />
+        {history.data && history.data.length < 2 && <Empty>Not enough history yet. Check back after a few more hourly updates.</Empty>}
+        {history.data && history.data.length >= 2 && (
+          <>
+            <PriceChart points={history.data} />
+            <button className="link-button small" onClick={() => setShowTable((s) => !s)} aria-expanded={showTable}>
+              {showTable ? 'Hide table' : 'Show as table'}
+            </button>
+            {showTable && (
+              <div className="table-wrap history-table">
+                <table>
+                  <caption className="visually-hidden">Price history</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Time</th>
+                      <th scope="col" className="num">
+                        Lowest
+                      </th>
+                      <th scope="col" className="num">
+                        Median
+                      </th>
+                      <th scope="col" className="num">
+                        Listed
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...history.data].reverse().map((p) => (
+                      <tr key={p.t}>
+                        <td>{formatDateTime(p.t)}</td>
+                        <td className="num">{formatGold(p.min)}</td>
+                        <td className="num">{formatGold(p.median)}</td>
+                        <td className="num">{p.quantity.toLocaleString('en-US')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <div className="item-grid">
+        <section className="card">
+          <h2>Best time to buy</h2>
+          <p className="muted small">Average lowest price by weekday and hour over the last two weeks, in your time zone.</p>
+          {heatmap.data && heatmap.data.length > 0 ? <Heatmap cells={heatmap.data} /> : <Empty>Needs a few days of hourly history.</Empty>}
+        </section>
+        <AlertForm itemId={id} itemName={info.name} currentPrice={current?.minPrice ?? null} />
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub: React.ReactNode }) {
+  return (
+    <div className="card stat">
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      <span className="muted small">{sub}</span>
+    </div>
+  );
+}
+
+function WatchButton({ itemId, watched }: { itemId: number; watched: boolean }) {
+  const { data: me } = useMe();
+  const toggle = useToggleWatch(itemId);
+  if (!me) {
+    return (
+      <Link className="button ghost" to={`/sign-in?next=/items/${itemId}`}>
+        ☆ Watch
+      </Link>
+    );
+  }
+  return (
+    <button className={`button ${watched ? 'primary' : 'ghost'}`} aria-pressed={watched} onClick={() => toggle.mutate(!watched)} disabled={toggle.isPending}>
+      {watched ? '★ Watching' : '☆ Watch'}
+    </button>
+  );
+}
+
+function AlertForm({ itemId, itemName, currentPrice }: { itemId: number; itemName: string; currentPrice: number | null }) {
+  const { data: me } = useMe();
+  const create = useCreateAlert();
+  const [direction, setDirection] = useState<'BELOW' | 'ABOVE'>('BELOW');
+  const [price, setPrice] = useState(currentPrice ? formatGold(Math.round(currentPrice * 0.9)) : '');
+  const [error, setError] = useState<string | null>(null);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const copper = parseGold(price);
+    if (!copper) return setError('Enter a price like 12g 50s, or a number of gold.');
+    setError(null);
+    create.mutate({ itemId, direction, price: copper });
+  }
+
+  return (
+    <section className="card" id="alert">
+      <h2>Price alert</h2>
+      {!me ? (
+        <p className="muted">
+          <Link to={`/sign-in?next=/items/${itemId}`}>Sign in</Link> to get notified when {itemName} gets cheaper or more expensive.
+        </p>
+      ) : (
+        <form className="form" onSubmit={submit} noValidate>
+          <p className="muted small">You get a notification when the lowest price crosses your line. Prices update every hour.</p>
+          <div className="alert-row">
+            <label>
+              <span className="visually-hidden">Direction</span>
+              <select value={direction} onChange={(e) => setDirection(e.target.value as 'BELOW' | 'ABOVE')}>
+                <option value="BELOW">Drops below</option>
+                <option value="ABOVE">Rises above</option>
+              </select>
+            </label>
+            <label className="grow">
+              <span className="visually-hidden">Price</span>
+              <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="e.g. 12g 50s" aria-invalid={Boolean(error)} />
+            </label>
+            <button className="button primary" disabled={create.isPending}>
+              {create.isPending ? 'Saving…' : 'Create alert'}
+            </button>
+          </div>
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+          <ErrorBox error={create.error} />
+          {create.isSuccess && (
+            <p className="success" role="status">
+              Alert saved. <Link to="/alerts">See all alerts</Link>
+            </p>
+          )}
+        </form>
+      )}
+    </section>
+  );
+}
