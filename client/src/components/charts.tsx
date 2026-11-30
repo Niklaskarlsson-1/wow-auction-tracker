@@ -80,7 +80,7 @@ const HEIGHT = 300;
 const PAD = { top: 16, right: 16, bottom: 28, left: 56 };
 
 /**
- * Lowest and median price over time. Two series, one axis (both are prices).
+ * Lowest price and market price over time. Two series, one axis (both are prices).
  * Hover, touch or the arrow keys move a crosshair with the exact values.
  */
 export function PriceChart({ points }: { points: PricePoint[] }) {
@@ -93,7 +93,7 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
     const t0 = times[0];
     const t1 = times[times.length - 1];
     const lo = Math.min(...points.map((p) => p.min));
-    const hi = Math.max(...points.map((p) => p.median));
+    const hi = Math.max(...points.map((p) => p.market));
     const pad = (hi - lo) * 0.08 || hi * 0.05 || 1;
     const ticks = niceTicks(Math.max(0, lo - pad), hi + pad);
     const yMin = Math.min(ticks[0], lo - pad);
@@ -102,12 +102,12 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
     const innerH = HEIGHT - PAD.top - PAD.bottom;
     const x = (t: number) => PAD.left + (t1 === t0 ? innerW / 2 : ((t - t0) / (t1 - t0)) * innerW);
     const y = (v: number) => PAD.top + (1 - (v - yMin) / (yMax - yMin)) * innerH;
-    const line = (key: 'min' | 'median') => points.map((p, i) => `${i ? 'L' : 'M'}${x(times[i]).toFixed(1)},${y(p[key]).toFixed(1)}`).join('');
+    const line = (key: 'min' | 'market') => points.map((p, i) => `${i ? 'L' : 'M'}${x(times[i]).toFixed(1)},${y(p[key]).toFixed(1)}`).join('');
     const area = `${line('min')}L${x(t1).toFixed(1)},${PAD.top + innerH}L${x(t0).toFixed(1)},${PAD.top + innerH}Z`;
     const time = timeTicks(t0, t1);
     // Drop a tick that would crowd the chart edges.
     const xTicks = time.ticks.filter((t) => x(t) > PAD.left + 18 && x(t) < width - PAD.right - 18);
-    return { times, x, y, ticks: ticks.filter((t) => t >= yMin && t <= yMax), xTicks, unit: time.unit, minPath: line('min'), medianPath: line('median'), area, innerH };
+    return { times, x, y, ticks: ticks.filter((t) => t >= yMin && t <= yMax), xTicks, unit: time.unit, minPath: line('min'), marketPath: line('market'), area, innerH };
   }, [points, width]);
 
   if (!geo) return null;
@@ -142,7 +142,7 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
           <i className="key s1" /> Lowest price
         </span>
         <span>
-          <i className="key s2" /> Median price
+          <i className="key s2" /> Market price
         </span>
       </div>
       <div className="chart-plot">
@@ -151,7 +151,7 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
           height={HEIGHT}
           role="img"
           tabIndex={0}
-          aria-label={`Price chart, ${points.length} points. Latest lowest price ${formatGold(last.min)}, median ${formatGold(last.median)}. Use the arrow keys to read values.`}
+          aria-label={`Price chart, ${points.length} points. Latest lowest price ${formatGold(last.min)}, market price ${formatGold(last.market)}. Use the arrow keys to read values.`}
           onPointerMove={(e: PointerEvent<SVGSVGElement>) => pick(e.clientX, e.currentTarget)}
           onPointerLeave={() => setActive(null)}
           onKeyDown={onKey}
@@ -174,13 +174,13 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
             </g>
           ))}
           <path className="area s1" d={geo.area} />
-          <path className="line s2" d={geo.medianPath} />
+          <path className="line s2" d={geo.marketPath} />
           <path className="line s1" d={geo.minPath} />
           <circle className="dot s1" cx={geo.x(geo.times[geo.times.length - 1])} cy={geo.y(last.min)} r={4} />
           {p && (
             <g className="crosshair">
               <line x1={ax} x2={ax} y1={PAD.top} y2={PAD.top + geo.innerH} />
-              <circle className="dot s2" cx={ax} cy={geo.y(p.median)} r={4} />
+              <circle className="dot s2" cx={ax} cy={geo.y(p.market)} r={4} />
               <circle className="dot s1" cx={ax} cy={geo.y(p.min)} r={4} />
             </g>
           )}
@@ -192,7 +192,7 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
               <i className="key s1" /> Lowest <Money copper={p.min} />
             </span>
             <span>
-              <i className="key s2" /> Median <Money copper={p.median} />
+              <i className="key s2" /> Market <Money copper={p.market} />
             </span>
             <span className="muted">{p.quantity.toLocaleString('en-US')} listed</span>
           </div>

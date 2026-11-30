@@ -68,7 +68,7 @@ export async function ingest(prisma: PrismaClient, source: MarketSource, opts: I
             itemId: id,
             takenAt,
             minPrice: BigInt(a.minPrice),
-            medianPrice: BigInt(a.medianPrice),
+            marketPrice: BigInt(a.marketPrice),
             quantity: BigInt(a.quantity),
           };
         }),
@@ -77,14 +77,14 @@ export async function ingest(prisma: PrismaClient, source: MarketSource, opts: I
       // Recalculate the daily rollup for this snapshot's day (UTC) from its hourly rows.
       const dayStart = new Date(Math.floor(takenAt.getTime() / DAY) * DAY);
       await tx.$executeRaw`
-        INSERT INTO "DailyPrice" ("itemId", "day", "minPrice", "avgMedianPrice", "maxPrice", "avgQuantity")
-        SELECT "itemId", ${dayStart}::date, MIN("minPrice"), ROUND(AVG("medianPrice"))::bigint, MAX("minPrice"), ROUND(AVG("quantity"))::bigint
+        INSERT INTO "DailyPrice" ("itemId", "day", "minPrice", "avgMarketPrice", "maxPrice", "avgQuantity")
+        SELECT "itemId", ${dayStart}::date, MIN("minPrice"), ROUND(AVG("marketPrice"))::bigint, MAX("minPrice"), ROUND(AVG("quantity"))::bigint
         FROM "HourlyPrice"
         WHERE "takenAt" >= ${dayStart} AND "takenAt" < ${new Date(dayStart.getTime() + DAY)}
         GROUP BY "itemId"
         ON CONFLICT ("itemId", "day") DO UPDATE SET
           "minPrice" = EXCLUDED."minPrice",
-          "avgMedianPrice" = EXCLUDED."avgMedianPrice",
+          "avgMarketPrice" = EXCLUDED."avgMarketPrice",
           "maxPrice" = EXCLUDED."maxPrice",
           "avgQuantity" = EXCLUDED."avgQuantity"`;
 
@@ -104,7 +104,7 @@ function latestRow(a: ItemAggregate, takenAt: Date) {
   return {
     itemId: a.itemId,
     minPrice: BigInt(a.minPrice),
-    medianPrice: BigInt(a.medianPrice),
+    marketPrice: BigInt(a.marketPrice),
     quantity: BigInt(a.quantity),
     auctions: a.auctions,
     marketValue: BigInt(a.marketValue),
@@ -123,13 +123,13 @@ async function followedItemIds(prisma: PrismaClient): Promise<Set<number>> {
   return new Set([...watched, ...alerts, ...reagents].map((r) => r.itemId).concat(outputs.map((r) => r.outputItemId)));
 }
 
-/** Fetches names and icons for items we haven't seen before. Ten requests at a time. */
+/** Fetches names and icons for items we haven't seen before, a few at a time to stay under the rate limit. */
 async function fetchMissingItems(prisma: PrismaClient, source: MarketSource, ids: number[], log: (m: string) => void) {
   const known = new Set((await prisma.item.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((i) => i.id));
   const missing = ids.filter((id) => !known.has(id));
   if (missing.length === 0) return 0;
   log(`Fetching details for ${missing.length} new items…`);
-  const infos = await mapLimit(missing, 10, async (id) => {
+  const infos = await mapLimit(missing, 4, async (id) => {
     try {
       return (await source.fetchItem(id)) ?? { id, name: `Item ${id}`, quality: 'COMMON', icon: null, itemClass: '' };
     } catch (err) {

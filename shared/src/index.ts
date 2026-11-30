@@ -41,7 +41,7 @@ export interface ItemSummary {
 
 export interface MarketRow extends ItemSummary {
   minPrice: number;
-  medianPrice: number;
+  marketPrice: number;
   quantity: number;
   /** Change in minimum price versus 24 hours ago, in percent. null without history. */
   change24h: number | null;
@@ -67,7 +67,7 @@ export interface PricePoint {
   /** ISO timestamp. */
   t: string;
   min: number;
-  median: number;
+  market: number;
   quantity: number;
 }
 
@@ -80,7 +80,7 @@ export interface HeatCell {
 
 export interface ItemDetails {
   item: ItemSummary;
-  current: { minPrice: number; medianPrice: number; quantity: number; auctions: number; snapshotAt: string } | null;
+  current: { minPrice: number; marketPrice: number; quantity: number; auctions: number; snapshotAt: string } | null;
   stats: { avg7d: number | null; low30d: number | null; high30d: number | null; change24h: number | null };
   watched: boolean;
 }

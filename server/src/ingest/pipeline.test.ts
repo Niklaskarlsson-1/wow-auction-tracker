@@ -13,7 +13,7 @@ describe('ingest', () => {
     expect(await prisma.snapshot.count()).toBe(1);
     const latest = await prisma.latestPrice.findUniqueOrThrow({ where: { itemId: 1 } });
     expect(Number(latest.minPrice)).toBe(500);
-    expect(Number(latest.quantity)).toBe(400);
+    expect(Number(latest.quantity)).toBe(600);
     expect(await prisma.hourlyPrice.count()).toBe(2);
     expect((await prisma.item.findUniqueOrThrow({ where: { id: 2 } })).name).toBe('Silk Cloth');
   });
@@ -52,7 +52,7 @@ describe('ingest', () => {
 
     expect(Number(day.minPrice)).toBe(300);
     expect(Number(day.maxPrice)).toBe(700);
-    expect(Number(day.avgMedianPrice)).toBe(500);
+    expect(Number(day.avgMarketPrice)).toBe(500);
   });
 
   it('drops hourly rows past the retention period but keeps daily ones', async () => {

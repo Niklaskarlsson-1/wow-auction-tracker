@@ -59,6 +59,28 @@ describe('BlizzardSource', () => {
     expect(item).toEqual({ id: 7, name: 'Thing', quality: 'EPIC', itemClass: 'Gem', icon: 'https://render.worldofwarcraft.com/eu/icons/56/thing.jpg' });
   });
 
+  it('waits and retries when rate limited', async () => {
+    let calls = 0;
+    const fetch = fakeFetch({
+      'https://oauth.battle.net/token': tokenResponse,
+      'https://eu.api.blizzard.com/data/wow/item/': () =>
+        ++calls < 3 ? new Response('slow down', { status: 429 }) : Response.json({ id: 7, name: 'Thing', quality: { type: 'RARE' } }),
+      'https://eu.api.blizzard.com/data/wow/media/item/': () => Response.json({ assets: [] }),
+    });
+    const item = await new BlizzardSource({ clientId: 'id', clientSecret: 'secret', fetch, backoffMs: 1 }).fetchItem(7);
+    expect(item?.name).toBe('Thing');
+    expect(calls).toBe(3);
+  });
+
+  it('gives up after the last retry', async () => {
+    const fetch = fakeFetch({
+      'https://oauth.battle.net/token': tokenResponse,
+      'https://eu.api.blizzard.com/data/wow/item/': () => new Response('slow down', { status: 429 }),
+    });
+    const source = new BlizzardSource({ clientId: 'id', clientSecret: 'secret', fetch, backoffMs: 1, maxRetries: 2 });
+    await expect(source.fetchItem(7)).rejects.toThrow('429');
+  });
+
   it('returns null for items that do not exist', async () => {
     const fetch = fakeFetch({ 'https://oauth.battle.net/token': tokenResponse });
     expect(await new BlizzardSource({ clientId: 'id', clientSecret: 'secret', fetch }).fetchItem(1)).toBeNull();

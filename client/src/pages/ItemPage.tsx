@@ -46,7 +46,7 @@ export function ItemPage() {
 
       <section className="stats" aria-label="Price summary">
         <Stat label="Lowest price now" value={<Money copper={current?.minPrice ?? null} />} sub={<Change value={stats.change24h} />} />
-        <Stat label="Median price" value={<Money copper={current?.medianPrice ?? null} />} sub="half of all units are cheaper" />
+        <Stat label="Market price" value={<Money copper={current?.marketPrice ?? null} />} sub="average of the cheapest 25% of units" />
         <Stat
           label="Listed"
           value={current ? current.quantity.toLocaleString('en-US') : '–'}
@@ -95,7 +95,7 @@ export function ItemPage() {
                         Lowest
                       </th>
                       <th scope="col" className="num">
-                        Median
+                        Market
                       </th>
                       <th scope="col" className="num">
                         Listed
@@ -107,7 +107,7 @@ export function ItemPage() {
                       <tr key={p.t}>
                         <td>{formatDateTime(p.t)}</td>
                         <td className="num">{formatGold(p.min)}</td>
-                        <td className="num">{formatGold(p.median)}</td>
+                        <td className="num">{formatGold(p.market)}</td>
                         <td className="num">{p.quantity.toLocaleString('en-US')}</td>
                       </tr>
                     ))}

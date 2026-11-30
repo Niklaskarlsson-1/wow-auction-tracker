@@ -76,7 +76,7 @@ export class MarketService {
       rows.push({
         ...toSummary(item),
         minPrice: min,
-        medianPrice: Number(p.medianPrice),
+        marketPrice: Number(p.marketPrice),
         quantity: Number(p.quantity),
         change24h: old ? percentChange(old, min) : null,
         sparkline: spark.get(item.id) ?? [],
@@ -140,7 +140,7 @@ export class MarketService {
       current: latest
         ? {
             minPrice: Number(latest.minPrice),
-            medianPrice: Number(latest.medianPrice),
+            marketPrice: Number(latest.marketPrice),
             quantity: Number(latest.quantity),
             auctions: latest.auctions,
             snapshotAt: latest.takenAt.toISOString(),
@@ -165,13 +165,13 @@ export class MarketService {
         where: { itemId: id, takenAt: { gt: new Date(ref.getTime() - days * DAY) } },
         orderBy: { takenAt: 'asc' },
       });
-      return rows.map((r) => ({ t: r.takenAt.toISOString(), min: Number(r.minPrice), median: Number(r.medianPrice), quantity: Number(r.quantity) }));
+      return rows.map((r) => ({ t: r.takenAt.toISOString(), min: Number(r.minPrice), market: Number(r.marketPrice), quantity: Number(r.quantity) }));
     }
     const rows = await this.prisma.dailyPrice.findMany({
       where: { itemId: id, day: { gt: new Date(ref.getTime() - days * DAY) } },
       orderBy: { day: 'asc' },
     });
-    return rows.map((r) => ({ t: r.day.toISOString(), min: Number(r.minPrice), median: Number(r.avgMedianPrice), quantity: Number(r.avgQuantity) }));
+    return rows.map((r) => ({ t: r.day.toISOString(), min: Number(r.minPrice), market: Number(r.avgMarketPrice), quantity: Number(r.avgQuantity) }));
   }
 
   /** Average minimum price per weekday and hour (UTC) over the stored hourly history. */

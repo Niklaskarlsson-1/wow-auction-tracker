@@ -60,13 +60,13 @@ describe('PriceChart', () => {
   const points: PricePoint[] = Array.from({ length: 6 }, (_, i) => ({
     t: new Date(Date.UTC(2026, 10, 30, i)).toISOString(),
     min: 10_000 + i * 1_000,
-    median: 12_000 + i * 1_000,
+    market: 12_000 + i * 1_000,
     quantity: 100 + i,
   }));
 
   it('describes the latest values for screen readers', () => {
     render(<PriceChart points={points} />);
-    expect(screen.getByRole('img')).toHaveAccessibleName(/Latest lowest price 1g 50s, median 1g 70s/);
+    expect(screen.getByRole('img')).toHaveAccessibleName(/Latest lowest price 1g 50s, market price 1g 70s/);
   });
 
   it('shows exact values for a point when moving through it with the keyboard', () => {

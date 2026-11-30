@@ -11,6 +11,9 @@ interface BlizzardOptions {
   fetch?: Fetch;
   /** Item names come back in this language. Blizzard does not offer Swedish. */
   locale?: string;
+  /** How many times to retry a rate-limited request, and the first back-off delay. */
+  maxRetries?: number;
+  backoffMs?: number;
 }
 
 /**
@@ -48,11 +51,21 @@ export class BlizzardSource implements MarketSource {
     return data.access_token;
   }
 
+  /**
+   * GET with retries when Blizzard says "too many requests" (429): waits as long as
+   * the Retry-After header asks, or backs off 0.5 s, 1 s, 2 s, 4 s.
+   */
   private async get(path: string, namespace: 'dynamic' | 'static'): Promise<Response> {
     const url = new URL(path, this.apiBase);
     url.searchParams.set('namespace', `${namespace}-${this.region}`);
     if (namespace === 'static') url.searchParams.set('locale', this.opts.locale ?? 'en_GB');
-    return this.fetch(url, { headers: { Authorization: `Bearer ${await this.accessToken()}` } });
+    for (let attempt = 0; ; attempt++) {
+      const res = await this.fetch(url, { headers: { Authorization: `Bearer ${await this.accessToken()}` } });
+      if (res.status !== 429 || attempt >= (this.opts.maxRetries ?? 4)) return res;
+      const retryAfter = Number(res.headers.get('retry-after'));
+      const wait = retryAfter > 0 ? retryAfter * 1000 : (this.opts.backoffMs ?? 500) * 2 ** attempt;
+      await new Promise((r) => setTimeout(r, wait));
+    }
   }
 
   async fetchCommodities(): Promise<CommoditySnapshot> {

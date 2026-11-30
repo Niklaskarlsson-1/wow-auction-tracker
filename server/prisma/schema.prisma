@@ -60,10 +60,10 @@ model Snapshot {
 model LatestPrice {
   itemId      Int      @id
   minPrice    BigInt
-  medianPrice BigInt
+  marketPrice BigInt
   quantity    BigInt
   auctions    Int
-  /// Median price × quantity, used to rank items by how much gold moves through them.
+  /// Market price × units listed near it (0 below 3 listings). Ranks items by real, liquid supply.
   marketValue BigInt
   takenAt     DateTime @db.Timestamptz(3)
 
@@ -77,7 +77,7 @@ model HourlyPrice {
   itemId      Int
   takenAt     DateTime @db.Timestamptz(3)
   minPrice    BigInt
-  medianPrice BigInt
+  marketPrice BigInt
   quantity    BigInt
 
   @@id([snapshotId, itemId])
@@ -88,7 +88,7 @@ model DailyPrice {
   itemId         Int
   day            DateTime @db.Date
   minPrice       BigInt
-  avgMedianPrice BigInt
+  avgMarketPrice BigInt
   maxPrice       BigInt
   avgQuantity    BigInt
 

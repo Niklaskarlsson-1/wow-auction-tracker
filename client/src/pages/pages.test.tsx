@@ -41,7 +41,7 @@ describe('MarketPage', () => {
 
 const details: ItemDetails = {
   item: { id: 1, name: 'Copper Ore', quality: 'COMMON', icon: null, itemClass: 'Ore' },
-  current: { minPrice: 1_500_000, medianPrice: 1_600_000, quantity: 900, auctions: 12, snapshotAt: new Date().toISOString() },
+  current: { minPrice: 1_500_000, marketPrice: 1_600_000, quantity: 900, auctions: 12, snapshotAt: new Date().toISOString() },
   stats: { avg7d: 1_400_000, low30d: 1_000_000, high30d: 1_800_000, change24h: 5 },
   watched: false,
 };
@@ -52,8 +52,8 @@ describe('ItemPage', () => {
       'GET /auth/me': me,
       'GET /items/1': details,
       'GET /items/1/history': [
-        { t: '2026-11-30T10:00:00Z', min: 1_400_000, median: 1_500_000, quantity: 800 },
-        { t: '2026-11-30T11:00:00Z', min: 1_500_000, median: 1_600_000, quantity: 900 },
+        { t: '2026-11-30T10:00:00Z', min: 1_400_000, market: 1_500_000, quantity: 800 },
+        { t: '2026-11-30T11:00:00Z', min: 1_500_000, market: 1_600_000, quantity: 900 },
       ],
       'GET /items/1/heatmap': [{ weekday: 1, hour: 10, avgMin: 1_400_000 }],
       ...extra,

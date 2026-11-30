@@ -40,10 +40,12 @@ export class FakeSource implements MarketSource {
   }
 }
 
-/** Listings where each item's minimum price is the given value (plus a dearer second listing). */
+/** Listings where each item's minimum price is the given value, plus two dearer listings. */
 export function listings(prices: Record<number, number>, quantity = 200): RawAuction[] {
+  // Three listings per item (a real market), the cheapest at the given price.
   return Object.entries(prices).flatMap(([id, price]) => [
     { itemId: Number(id), quantity, unitPrice: price },
+    { itemId: Number(id), quantity, unitPrice: Math.round(price * 1.1) },
     { itemId: Number(id), quantity, unitPrice: Math.round(price * 1.2) },
   ]);
 }

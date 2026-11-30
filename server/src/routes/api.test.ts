@@ -46,7 +46,7 @@ describe('market', () => {
     const app = makeApp();
 
     const item = await request(app).get('/api/items/1');
-    expect(item.body.current).toMatchObject({ minPrice: 1200, quantity: 400, auctions: 2 });
+    expect(item.body.current).toMatchObject({ minPrice: 1200, quantity: 600, auctions: 3 });
     expect(item.body.stats).toMatchObject({ low30d: 1000, high30d: 1200, change24h: 20 });
 
     const history = await request(app).get('/api/items/1/history').query({ range: '24h' });

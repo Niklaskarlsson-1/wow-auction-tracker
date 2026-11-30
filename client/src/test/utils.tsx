@@ -58,7 +58,7 @@ export function row(overrides: Partial<MarketRow> = {}): MarketRow {
     icon: null,
     itemClass: 'Ore',
     minPrice: 12_345,
-    medianPrice: 13_000,
+    marketPrice: 13_000,
     quantity: 5_000,
     change24h: 4.2,
     sparkline: [100, 120, 110],
