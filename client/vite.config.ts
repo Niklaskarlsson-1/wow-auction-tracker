@@ -5,7 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    // Under utveckling skickas API-anrop vidare till servern på port 3001.
+    // Battle.net sends users back to localhost:5173, so fail loudly instead of moving to another port.
+    strictPort: true,
+    // In development, API requests are forwarded to the server on port 3001.
     proxy: { '/api': 'http://localhost:3001' },
   },
   test: {

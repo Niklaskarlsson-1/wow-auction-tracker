@@ -4,9 +4,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     restoreMocks: true,
-    // Startar en egen PostgreSQL för testerna (eller använder TEST_DATABASE_URL i CI).
+    // Starts its own PostgreSQL for the tests (or uses TEST_DATABASE_URL in CI).
     globalSetup: ['./src/test/global-setup.ts'],
-    // Testfilerna delar databas, så de körs efter varandra.
+    // The test files share a database, so they run one after another.
     fileParallelism: false,
     hookTimeout: 120_000,
     testTimeout: 20_000,
