@@ -23,5 +23,3 @@ services:
         sync: false
       - key: BLIZZARD_REGION
         value: eu
-      - key: APP_URL
-        sync: false

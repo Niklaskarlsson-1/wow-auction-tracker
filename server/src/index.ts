@@ -20,7 +20,8 @@ const app = createApp({
     ? {
         clientId: process.env.BLIZZARD_CLIENT_ID!,
         clientSecret: process.env.BLIZZARD_CLIENT_SECRET!,
-        appUrl: (process.env.APP_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
+        // Render sets RENDER_EXTERNAL_URL to the service's public address, so APP_URL is optional there.
+        appUrl: (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, ''),
       }
     : null,
   secureCookies: production,
