@@ -66,6 +66,8 @@ describe('ItemPage', () => {
     expect(await screen.findByRole('heading', { name: 'Copper Ore' })).toBeInTheDocument();
     expect(screen.getByLabelText('150g')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?next=/items/1');
+    // One hour of data is not a pattern yet.
+    expect(await screen.findByText('Needs a couple of days of hourly history.')).toBeInTheDocument();
   });
 
   it('creates an alert from a price written in gold and silver', async () => {

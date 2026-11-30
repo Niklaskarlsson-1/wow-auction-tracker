@@ -123,7 +123,8 @@ export function ItemPage() {
         <section className="card">
           <h2>Best time to buy</h2>
           <p className="muted small">Average lowest price by weekday and hour over the last two weeks, in your time zone.</p>
-          {heatmap.data && heatmap.data.length > 0 ? <Heatmap cells={heatmap.data} /> : <Empty>Needs a few days of hourly history.</Empty>}
+          {/* With fewer than two days of hours the pattern means nothing, so wait for more data. */}
+          {heatmap.data && heatmap.data.length >= 48 ? <Heatmap cells={heatmap.data} /> : <Empty>Needs a couple of days of hourly history.</Empty>}
         </section>
         <AlertForm itemId={id} itemName={info.name} currentPrice={current?.minPrice ?? null} />
       </div>

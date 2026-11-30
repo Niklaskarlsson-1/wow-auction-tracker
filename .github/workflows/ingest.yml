@@ -5,8 +5,8 @@ name: Fetch auction house
 
 on:
   schedule:
-    # A few minutes past every hour, after Blizzard has published the new data.
-    - cron: '17 * * * *'
+    # Blizzard publishes new data around 20-25 minutes past the hour, so fetch after that.
+    - cron: '35 * * * *'
   workflow_dispatch:
 
 concurrency:
