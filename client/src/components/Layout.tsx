@@ -58,7 +58,7 @@ export function Layout() {
         </div>
       </header>
 
-      {overview?.source === 'demo' && (
+      {overview?.source === 'demo' && overview.snapshotAt && (
         <div className="demo-banner">
           Demo market: item names and prices are generated. Add Blizzard API keys to track the real EU auction house.
         </div>

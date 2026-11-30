@@ -5,6 +5,12 @@
 **World of Warcraft auction house tracker, built full stack in TypeScript.**
 Fetches the entire EU commodity market every hour, stores the price history, and turns it into charts, alerts and crafting profits.
 
+[![Try it live](https://img.shields.io/badge/%E2%96%B6%20Try%20it%20live-auction--ledger.onrender.com-e5b84c?style=for-the-badge)](https://auction-ledger.onrender.com)
+
+<sub>The first visit can take up to a minute while the free server wakes up. Sign in with Battle.net or continue as a guest.</sub>
+
+[![CI](https://github.com/Niklaskarlsson-1/wow-auction-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Niklaskarlsson-1/wow-auction-tracker/actions/workflows/ci.yml)
+[![Fetch auction house](https://github.com/Niklaskarlsson-1/wow-auction-tracker/actions/workflows/ingest.yml/badge.svg)](https://github.com/Niklaskarlsson-1/wow-auction-tracker/actions/workflows/ingest.yml)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)

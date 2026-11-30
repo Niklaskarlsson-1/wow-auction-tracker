@@ -39,7 +39,7 @@ export function MarketPage() {
     <div className="page wide">
       <header className="page-head">
         <div>
-          <p className="eyebrow">{o?.source === 'blizzard' ? 'EU commodities' : 'Demo market'}</p>
+          <p className="eyebrow">{o?.snapshotAt ? (o.source === 'blizzard' ? 'EU commodities' : 'Demo market') : 'Auction house'}</p>
           <h1>Auction house prices</h1>
         </div>
         {o?.snapshotAt && (
@@ -51,7 +51,7 @@ export function MarketPage() {
       </header>
 
       <ErrorBox error={overview.error} />
-      {o && !o.snapshotAt && <Empty>No prices yet. Run “npm run ingest” to fetch the auction house.</Empty>}
+      {o && !o.snapshotAt && <Empty>No prices yet. The first hourly fetch fills this page in.</Empty>}
 
       {o && (o.gainers.length > 0 || o.losers.length > 0) && (
         <section className="movers" aria-label="Biggest movers in the last 24 hours">
@@ -80,7 +80,8 @@ export function MarketPage() {
         </div>
         {market.isPending && <Loading />}
         <ErrorBox error={market.error} />
-        {market.data && market.data.rows.length === 0 && <Empty>No items match “{q}”.</Empty>}
+        {market.data && market.data.rows.length === 0 && q && <Empty>No items match “{q}”.</Empty>}
+        {market.data && market.data.rows.length === 0 && !q && o?.snapshotAt && <Empty>No items yet.</Empty>}
         {market.data && market.data.rows.length > 0 && (
           <>
             <MarketTable
