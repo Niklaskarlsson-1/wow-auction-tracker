@@ -1,4 +1,4 @@
-# Fetches the auction house once an hour and stores it in the production database.
+# Fetches the auction house (at most once an hour, GitHub skips some runs) and stores it in the production database.
 # The free Render tier sleeps when idle, so the schedule lives here instead of in the server.
 # Needs the repository secrets DATABASE_URL, BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET.
 name: Fetch auction house

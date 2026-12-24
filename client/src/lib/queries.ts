@@ -50,7 +50,7 @@ export function useSignOut() {
 
 // --- Market -------------------------------------------------------------------
 
-// Prices change once an hour, so there is no need to refetch more often than every few minutes.
+// Prices change at most once an hour, so there is no need to refetch more often than every few minutes.
 const MARKET_STALE = 5 * 60_000;
 
 export const useOverview = () =>

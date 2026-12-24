@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeSource, guest, ingestSeries, makeApp, resetDb } from '../test/helpers.ts';
+import { FakeSource, guest, hoursAfter, ingestSeries, makeApp, prisma, resetDb } from '../test/helpers.ts';
 
 beforeEach(resetDb);
 
@@ -21,6 +21,23 @@ describe('market', () => {
     const ore = res.body.rows.find((r: { id: number }) => r.id === 1);
     expect(ore).toMatchObject({ name: 'Copper Ore', minPrice: 1200, change24h: 20 });
     expect(ore.sparkline.length).toBeGreaterThan(0);
+  });
+
+  it('compares with the snapshot nearest 24 hours ago when fetches come at uneven times', async () => {
+    const source = new FakeSource();
+    await ingestSeries(source, [{ 1: 500 }], 0);
+    await ingestSeries(source, [{ 1: 1000 }], 9);
+    await ingestSeries(source, [{ 1: 1100 }], 30);
+    const res = await request(makeApp()).get('/api/market/items');
+    expect(res.body.rows[0].change24h).toBe(10);
+  });
+
+  it('leaves the change empty when there is no snapshot near 24 hours ago', async () => {
+    const source = new FakeSource();
+    await ingestSeries(source, [{ 1: 500 }], 0);
+    await ingestSeries(source, [{ 1: 1100 }], 40);
+    const res = await request(makeApp()).get('/api/market/items');
+    expect(res.body.rows[0].change24h).toBeNull();
   });
 
   it('searches and sorts', async () => {
@@ -73,6 +90,22 @@ describe('sign-in', () => {
     const { agent, user } = await guest(app);
     expect(user.battletag).toMatch(/^Guest#\d{4}$/);
     expect((await agent.get('/api/auth/me')).body).toEqual(user);
+  });
+
+  it('removes guests whose session has expired, but keeps everyone else', async () => {
+    const app = makeApp();
+    const [gone, active] = [await guest(app), await guest(app)];
+    const old = hoursAfter(-24 * 365);
+    await prisma.user.updateMany({ data: { createdAt: old } });
+    await prisma.session.updateMany({ where: { userId: gone.user.id }, data: { expiresAt: old } });
+    const member = await prisma.user.create({ data: { battlenetId: '42', battletag: 'Real#1', createdAt: old } });
+
+    await guest(app);
+
+    const ids = (await prisma.user.findMany({ select: { id: true } })).map((u) => u.id);
+    expect(ids).toHaveLength(3);
+    expect(ids).not.toContain(gone.user.id);
+    expect(ids).toEqual(expect.arrayContaining([active.user.id, member.id]));
   });
 
   it('sends the browser to Battle.net with a state that is also stored in a cookie', async () => {

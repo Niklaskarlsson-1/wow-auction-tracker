@@ -3,7 +3,7 @@
 # 🪙 Auction Ledger
 
 **World of Warcraft auction house tracker, built full stack in TypeScript.**
-Fetches the entire EU commodity market every hour, stores the price history, and turns it into charts, alerts and crafting profits.
+Fetches the entire EU commodity market several times a day, stores the price history, and turns it into charts, alerts and crafting profits.
 
 [![Try it live](https://img.shields.io/badge/%E2%96%B6%20Try%20it%20live-auction--ledger.onrender.com-e5b84c?style=for-the-badge)](https://auction-ledger.onrender.com)
 
@@ -17,7 +17,7 @@ Fetches the entire EU commodity market every hour, stores the price history, and
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white)
 ![Battle.net OAuth](https://img.shields.io/badge/Battle.net-OAuth-148EFF?logo=battledotnet&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-82-6E9F18?logo=vitest&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-85-6E9F18?logo=vitest&logoColor=white)
 
 </div>
 
@@ -43,14 +43,14 @@ Fetches the entire EU commodity market every hour, stores the price history, and
 ## How it works
 
 ```
-GitHub Actions (every hour) ──► Blizzard API ──► aggregate ──► PostgreSQL ◄── Express API ◄── React
+GitHub Actions (scheduled) ──► Blizzard API ──► aggregate ──► PostgreSQL ◄── Express API ◄── React
 ```
 
-- **Data pipeline.** An hourly job downloads every commodity listing in the region (hundreds of thousands of rows), reduces them to one row per item (lowest price, market price, volume) and stores a snapshot. Running it twice for the same data does nothing.
+- **Data pipeline.** A scheduled job downloads every commodity listing in the region (hundreds of thousands of rows), reduces them to one row per item (lowest price, market price, volume) and stores a snapshot. Running it twice for the same data does nothing.
 - **Prices that resist manipulation.** Players park stacks at absurd prices that nobody buys, which wrecks a plain median. The market price is the average of the cheapest 25% of units within 10× the lowest price, and items are ranked only by gold in realistic listings, with at least three listings required.
-- **Storage that stays small.** Only the ~1,000 most traded items, plus anything a user follows, get hourly history. Hourly rows are kept for 14 days and rolled up into one row per day for the long run, so the database fits a free tier.
-- **Alerts on edges, not levels.** Each alert remembers whether its condition held last hour, so it fires once when the price crosses the line instead of every hour while it stays there.
-- **Scheduling without a paid server.** The free Render tier sleeps when idle, so the hourly fetch runs as a scheduled GitHub Action that writes straight to the database.
+- **Storage that stays small.** Only the ~1,000 most traded items, plus anything a user follows, get a price point per fetch. These rows are kept for 14 days and rolled up into one row per day for the long run, so the database fits a free tier.
+- **Alerts on edges, not levels.** Each alert remembers whether its condition held at the previous fetch, so it fires once when the price crosses the line instead of every time while it stays there.
+- **Scheduling without a paid server.** The free Render tier sleeps when idle, so the fetch runs as a scheduled GitHub Action that writes straight to the database. It asks for one run an hour, but GitHub skips many scheduled runs on free plans, so in practice prices update a few times a day. The app always shows how old they are.
 - **OAuth done properly.** Battle.net sign-in uses the authorization code flow with a `state` value checked against a cookie (CSRF), and the app only ever sees the BattleTag. Sessions are httpOnly cookies, and only a hash of the token is stored.
 - **Works without keys.** With no Blizzard credentials the app runs on a generated demo market with realistic daily and weekly patterns, so it can be developed and tested offline.
 
@@ -62,7 +62,7 @@ GitHub Actions (every hour) ──► Blizzard API ──► aggregate ──►
 | **Backend** | Node.js, Express, Zod |
 | **Data** | PostgreSQL with Prisma ORM, Blizzard Game Data API |
 | **Tests** | Vitest, Supertest, React Testing Library |
-| **Ops** | GitHub Actions (CI and the hourly fetch), Docker, Render, Neon |
+| **Ops** | GitHub Actions (CI and the scheduled fetch), Docker, Render, Neon |
 
 ```
 wow-auction-tracker/
@@ -92,7 +92,7 @@ Open http://localhost:5173.
 npm test
 ```
 
-82 tests: aggregation and gold formatting, the Blizzard client against faked responses, the ingest pipeline and alerts against a real PostgreSQL, the full API including the OAuth flow, and the charts and pages in the browser environment.
+85 tests: aggregation and gold formatting, the Blizzard client against faked responses, the ingest pipeline and alerts against a real PostgreSQL, the full API including the OAuth flow, and the charts and pages in the browser environment.
 
 ---
 

@@ -45,8 +45,8 @@ export function ItemPage() {
       </header>
 
       <section className="stats" aria-label="Price summary">
-        <Stat label="Lowest price now" value={<Money copper={current?.minPrice ?? null} />} sub={<Change value={stats.change24h} />} />
-        <Stat label="Market price" value={<Money copper={current?.marketPrice ?? null} />} sub="average of the cheapest 25% of units" />
+        <Stat label="Lowest price now" value={<Money copper={current?.minPrice ?? null} />} sub="cheapest listing" />
+        <Stat label="Market price" value={<Money copper={current?.marketPrice ?? null} />} sub={<><Change value={stats.change24h} /> in 24h · average of the cheapest 25%</>} />
         <Stat
           label="Listed"
           value={current ? current.quantity.toLocaleString('en-US') : '–'}
@@ -77,7 +77,7 @@ export function ItemPage() {
         </div>
         {history.isPending && <Loading />}
         <ErrorBox error={history.error} />
-        {history.data && history.data.length < 2 && <Empty>Not enough history yet. Check back after a few more hourly updates.</Empty>}
+        {history.data && history.data.length < 2 && <Empty>Not enough history yet. Check back after a few more updates.</Empty>}
         {history.data && history.data.length >= 2 && (
           <>
             <PriceChart points={history.data} />
@@ -123,8 +123,8 @@ export function ItemPage() {
         <section className="card">
           <h2>Best time to buy</h2>
           <p className="muted small">Average lowest price by weekday and hour over the last two weeks, in your time zone.</p>
-          {/* With fewer than two days of hours the pattern means nothing, so wait for more data. */}
-          {heatmap.data && heatmap.data.length >= 48 ? <Heatmap cells={heatmap.data} /> : <Empty>Needs a couple of days of hourly history.</Empty>}
+          {/* With only a few cells filled the pattern means nothing, so wait for more data. */}
+          {heatmap.data && heatmap.data.length >= 48 ? <Heatmap cells={heatmap.data} /> : <Empty>Needs more price history first.</Empty>}
         </section>
         <AlertForm itemId={id} itemName={info.name} currentPrice={current?.minPrice ?? null} />
       </div>
@@ -183,7 +183,7 @@ function AlertForm({ itemId, itemName, currentPrice }: { itemId: number; itemNam
         </p>
       ) : (
         <form className="form" onSubmit={submit} noValidate>
-          <p className="muted small">You get a notification when the lowest price crosses your line. Prices update every hour.</p>
+          <p className="muted small">You get a notification when the lowest price crosses your line. Prices update a few times a day.</p>
           <div className="alert-row">
             <label>
               <span className="visually-hidden">Direction</span>

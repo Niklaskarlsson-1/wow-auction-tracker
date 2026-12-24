@@ -15,10 +15,15 @@
     "ingest": "npm run ingest -w server",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
     "test": "npm test -w shared && npm test -w server && npm test -w client",
-    "db:setup": "npm run db:setup -w server"
+    "db:setup": "npm run db:setup -w server",
+    "lint": "eslint ."
   },
   "devDependencies": {
-    "concurrently": "^9.2.5"
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^9.2.5",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript-eslint": "^8.77.0"
   },
   "engines": {
     "node": ">=20"

@@ -23,7 +23,7 @@ describe('MarketPage', () => {
     renderApp(<MarketPage />);
 
     expect(await screen.findByText(/Updated 10 minutes ago/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Biggest gains · 24h' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Biggest gains · market price, 24h' })).toBeInTheDocument();
     expect(await screen.findByRole('table', { name: 'Auction house items' })).toBeInTheDocument();
   });
 
@@ -64,10 +64,12 @@ describe('ItemPage', () => {
     renderApp(<ItemPage />, { route: '/items/1', path: '/items/:id' });
 
     expect(await screen.findByRole('heading', { name: 'Copper Ore' })).toBeInTheDocument();
-    expect(screen.getByLabelText('150g')).toBeInTheDocument();
+    expect(screen.getAllByText('150g').length).toBeGreaterThan(0);
+    // The 24h change is measured on the market price, so it has to stand next to that price.
+    expect(screen.getByText(/5%/).closest('.stat')).toHaveTextContent('Market price');
     expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?next=/items/1');
-    // One hour of data is not a pattern yet.
-    expect(await screen.findByText('Needs a couple of days of hourly history.')).toBeInTheDocument();
+    // A single price is not a pattern yet.
+    expect(await screen.findByText('Needs more price history first.')).toBeInTheDocument();
   });
 
   it('creates an alert from a price written in gold and silver', async () => {
@@ -123,7 +125,7 @@ describe('RecipesPage', () => {
 
     const card = await screen.findByRole('article');
     expect(within(card).getByText('▲ Profit')).toBeInTheDocument();
-    expect(within(card).getByLabelText('26g 50s')).toBeInTheDocument();
+    expect(within(card).getByText('26g 50s')).toBeInTheDocument();
   });
 
   it('checks the form before saving', async () => {

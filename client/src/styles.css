@@ -649,7 +649,7 @@ fieldset {
 
 .movers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 1rem;
 }
 .movers-card ol {
@@ -1082,6 +1082,37 @@ tbody tr:hover {
   }
 }
 @media (max-width: 600px) {
+  .item-head,
+  .recipe-head,
+  .recipe-editor .line {
+    flex-wrap: wrap;
+  }
+  .item-head h1 {
+    overflow-wrap: anywhere;
+  }
+  .stack,
+  .recipe-editor,
+  .recipe-editor fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recipe-editor fieldset {
+    min-width: 0;
+  }
+  .recipe-editor .line > .picker,
+  .recipe-editor .chosen {
+    flex-basis: 100%;
+  }
+  .reagents th,
+  .reagents td {
+    padding-inline: 0.3rem;
+  }
+  .recipe-head .profit {
+    justify-items: start;
+    text-align: left;
+  }
+  .reagents .item-icon {
+    display: none;
+  }
   .nav a {
     padding: 0.35rem 0.45rem;
     font-size: 0.9rem;

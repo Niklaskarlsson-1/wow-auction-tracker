@@ -39,7 +39,7 @@ export class MarketService {
     return row?.takenAt ?? null;
   }
 
-  /** Every item with details and a current price, with 24h change and a 7-day sparkline. */
+  /** Every item with details and a current price, with 24h change of the market price and a 7-day sparkline. */
   async rows(): Promise<CachedMarket> {
     const latestAt = await this.latestTakenAt();
     if (!latestAt) return { takenAt: 0, rows: [], value: new Map() };
@@ -48,14 +48,17 @@ export class MarketService {
     const [items, latest] = await Promise.all([this.prisma.item.findMany(), this.prisma.latestPrice.findMany()]);
     const prices = new Map(latest.map((l) => [l.itemId, l]));
 
-    // The snapshot closest to 24 hours before the latest one (allowing half an hour of drift).
-    const dayAgo = await this.prisma.snapshot.findFirst({
-      where: { takenAt: { lte: new Date(latestAt.getTime() - DAY + HOUR / 2) } },
-      orderBy: { takenAt: 'desc' },
+    // The snapshot closest to 24 hours before the latest one. Fetches come at uneven times,
+    // so anything within six hours of that counts.
+    const target = latestAt.getTime() - DAY;
+    const around = await this.prisma.snapshot.findMany({
+      where: { takenAt: { gte: new Date(target - 6 * HOUR), lte: new Date(target + 6 * HOUR) } },
       select: { id: true, takenAt: true },
     });
-    const before = dayAgo && latestAt.getTime() - dayAgo.takenAt.getTime() < DAY + 2 * HOUR
-      ? new Map((await this.prisma.hourlyPrice.findMany({ where: { snapshotId: dayAgo.id } })).map((h) => [h.itemId, Number(h.minPrice)]))
+    const distance = (s: { takenAt: Date }) => Math.abs(s.takenAt.getTime() - target);
+    const dayAgo = around.sort((a, b) => distance(a) - distance(b))[0];
+    const before = dayAgo
+      ? new Map((await this.prisma.hourlyPrice.findMany({ where: { snapshotId: dayAgo.id } })).map((h) => [h.itemId, Number(h.marketPrice)]))
       : new Map<number, number>();
 
     const sparkStart = new Date(Math.floor(latestAt.getTime() / DAY) * DAY - 6 * DAY);
@@ -78,7 +81,7 @@ export class MarketService {
         minPrice: min,
         marketPrice: Number(p.marketPrice),
         quantity: Number(p.quantity),
-        change24h: old ? percentChange(old, min) : null,
+        change24h: old ? percentChange(old, Number(p.marketPrice)) : null,
         sparkline: spark.get(item.id) ?? [],
       });
       value.set(item.id, Number(p.marketValue));
@@ -105,7 +108,7 @@ export class MarketService {
   async overview(): Promise<MarketOverview> {
     const { rows, takenAt } = await this.rows();
     const latest = takenAt ? await this.prisma.snapshot.findFirst({ orderBy: { takenAt: 'desc' } }) : null;
-    // Only items with real volume count as movers, so a single odd listing doesn't top the list.
+    // Movers compare market prices and need real volume, so one odd listing doesn't top the list.
     const liquid = rows.filter((r) => r.change24h !== null && r.quantity >= 100);
     const byChange = [...liquid].sort((a, b) => b.change24h! - a.change24h!);
     return {

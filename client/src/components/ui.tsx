@@ -31,7 +31,8 @@ export function Money({ copper, className = '' }: { copper: number | null; class
   const { sign, gold, silver, copper: c } = splitCopper(copper);
   const showCopper = !gold;
   return (
-    <span className={`money ${className}`} aria-label={formatGold(copper)}>
+    <span className={`money ${className}`}>
+      <span className="visually-hidden">{formatGold(copper)}</span>
       <span aria-hidden>
         {sign < 0 && '−'}
         {gold > 0 && (

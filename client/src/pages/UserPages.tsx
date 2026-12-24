@@ -70,7 +70,7 @@ function Alerts() {
           <ItemPicker label="New alert for" placeholder="Find an item…" onPick={(item) => navigate(`/items/${item.id}#alert`)} hideLabel />
         </div>
       </div>
-      <p className="muted">Alerts are checked every hour when new prices arrive. Each one fires once when the price crosses the line.</p>
+      <p className="muted">Alerts are checked whenever new prices arrive, a few times a day. Each one fires once when the price crosses the line.</p>
       {isPending && <Loading />}
       <ErrorBox error={error ?? update.error ?? remove.error} />
       {data?.length === 0 && <Empty>No alerts yet. Search for an item above and set a price.</Empty>}

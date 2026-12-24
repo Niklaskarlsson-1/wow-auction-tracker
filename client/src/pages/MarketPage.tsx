@@ -22,7 +22,10 @@ export function MarketPage() {
   // Filters live in the address, so a search can be shared and survives a reload.
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(changes)) (v ? next.set(k, v) : next.delete(k));
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
     setParams(next, { replace: true });
   }
 
@@ -51,12 +54,12 @@ export function MarketPage() {
       </header>
 
       <ErrorBox error={overview.error} />
-      {o && !o.snapshotAt && <Empty>No prices yet. The first hourly fetch fills this page in.</Empty>}
+      {o && !o.snapshotAt && <Empty>No prices yet. The first fetch fills this page in.</Empty>}
 
       {o && (o.gainers.length > 0 || o.losers.length > 0) && (
         <section className="movers" aria-label="Biggest movers in the last 24 hours">
-          <Movers title="Biggest gains · 24h" rows={o.gainers} />
-          <Movers title="Biggest drops · 24h" rows={o.losers} />
+          <Movers title="Biggest gains · market price, 24h" rows={o.gainers} />
+          <Movers title="Biggest drops · market price, 24h" rows={o.losers} />
         </section>
       )}
 
@@ -119,7 +122,7 @@ function Movers({ title, rows }: { title: string; rows: MarketRow[] }) {
           {rows.map((r) => (
             <li key={r.id}>
               <ItemLink item={r} />
-              <Money copper={r.minPrice} />
+              <Money copper={r.marketPrice} />
               <Change value={r.change24h} />
             </li>
           ))}

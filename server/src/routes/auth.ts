@@ -106,6 +106,15 @@ export function authRoutes(ctx: Ctx) {
   });
 
   r.post('/guest', limiter, async (_req, res) => {
+    // Guests can't sign in again once their session is gone, so those accounts are just leftovers.
+    const current = now();
+    await prisma.user.deleteMany({
+      where: {
+        battlenetId: { startsWith: 'guest:' },
+        createdAt: { lt: new Date(current.getTime() - 86_400_000) },
+        sessions: { none: { expiresAt: { gt: current } } },
+      },
+    });
     const user = await prisma.user.create({
       data: { battlenetId: `guest:${randomBytes(12).toString('hex')}`, battletag: `Guest#${randomInt(1000, 10000)}` },
     });

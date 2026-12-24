@@ -49,7 +49,7 @@ function useWidth<T extends HTMLElement>() {
   const [width, setWidth] = useState(640);
   useEffect(() => {
     if (!ref.current || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(280, entry.contentRect.width)));
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(230, entry.contentRect.width)));
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);

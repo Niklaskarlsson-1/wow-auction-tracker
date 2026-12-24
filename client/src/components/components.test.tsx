@@ -11,9 +11,9 @@ import { Change, Money } from './ui.tsx';
 describe('Money', () => {
   it('shows coins and gives screen readers the full price', () => {
     render(<Money copper={1_234_567} />);
-    const money = screen.getByLabelText('123g 45s');
+    const money = screen.getByText('123g 45s').parentElement!;
     // Above one gold, copper is left out: 123 gold and 45 silver.
-    expect(money).toHaveTextContent('12345');
+    expect(money.querySelector('[aria-hidden]')).toHaveTextContent('12345');
   });
 
   it('shows a dash when there is no price', () => {

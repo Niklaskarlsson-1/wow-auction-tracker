@@ -9,7 +9,7 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: 'name', label: 'Item' },
   { key: 'price', label: 'Lowest price', numeric: true },
   { key: 'quantity', label: 'Listed', numeric: true },
-  { key: 'change', label: '24h', numeric: true },
+  { key: 'change', label: 'Market 24h', numeric: true },
 ];
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
   caption: string;
 }
 
-/** Items with price, volume, 24h change and a 7-day trend. Column headers sort when onSort is given. */
+/** Items with price, volume, 24h change of the market price and a 7-day trend. Column headers sort when onSort is given. */
 export function MarketTable({ rows, sort, onSort, caption }: Props) {
   return (
     <div className="table-wrap">
