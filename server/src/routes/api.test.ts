@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeSource, guest, hoursAfter, ingestSeries, makeApp, prisma, resetDb } from '../test/helpers.ts';
+import { ingest } from '../ingest/pipeline.ts';
+import { FakeSource, guest, hoursAfter, ingestSeries, listings, makeApp, prisma, resetDb } from '../test/helpers.ts';
 
 beforeEach(resetDb);
 
@@ -58,7 +59,42 @@ describe('market', () => {
     expect(res.body.losers.map((r: { id: number }) => r.id)).toEqual([2]);
   });
 
-  it('gives an item page with stats, history and a heatmap', async () => {
+  it('gives no change to an item that was not well traded both then and now', async () => {
+    const source = new FakeSource();
+    const at = (hour: number, prices: Record<number, number>) =>
+      ingest(prisma, source, { snapshot: { takenAt: hoursAfter(hour), auctions: listings(prices) }, trackedLimit: 2 });
+    // Item 3 is only listed at an absurd price on the first day, item 4 only on the second.
+    await at(0, { 1: 1000, 2: 500, 3: 90_000, 4: 1 });
+    await at(24, { 1: 1100, 2: 500, 3: 10, 4: 90_000 });
+    const app = makeApp();
+
+    const { body } = await request(app).get('/api/market/items');
+    const change = Object.fromEntries(body.rows.map((r: { id: number; change24h: number | null }) => [r.id, r.change24h]));
+    expect(change).toEqual({ 1: 10, 3: null, 4: null });
+    // Item 4 has the most gold listed, but it is new, so the established item comes first.
+    expect(body.rows.map((r: { id: number }) => r.id)).toEqual([1, 4, 3]);
+
+    const overview = await request(app).get('/api/market/overview');
+    expect(overview.body.gainers.map((r: { id: number }) => r.id)).toEqual([1]);
+    expect(overview.body.losers).toEqual([]);
+  });
+
+  it('ends the price history at the current price, also when the item is no longer tracked', async () => {
+    const source = new FakeSource();
+    await ingest(prisma, source, { snapshot: { takenAt: hoursAfter(0), auctions: listings({ 1: 900, 2: 100 }) }, trackedLimit: 1 });
+    await ingest(prisma, source, { snapshot: { takenAt: hoursAfter(30), auctions: listings({ 1: 50, 2: 700 }) }, trackedLimit: 1 });
+    const app = makeApp();
+
+    for (const range of ['7d', '30d']) {
+      const { body } = await request(app).get('/api/items/1/history').query({ range });
+      expect(body.map((p: { min: number }) => p.min)).toEqual([900, 50]);
+      expect(body[1].t).toBe(hoursAfter(30).toISOString());
+    }
+    // The tracked item's stored day already covers the latest price, so nothing is added.
+    expect((await request(app).get('/api/items/2/history').query({ range: '30d' })).body).toHaveLength(1);
+  });
+
+  it('gives an item page with stats, history and prices per hour', async () => {
     await seedMarket();
     const app = makeApp();
 
@@ -70,8 +106,9 @@ describe('market', () => {
     expect(history.body).toHaveLength(24);
     expect(history.body.at(-1)).toMatchObject({ min: 1200 });
 
-    const heat = await request(app).get('/api/items/1/heatmap');
-    expect(heat.body[0]).toEqual({ weekday: 1, hour: 12, avgMin: 1000 });
+    const hours = await request(app).get('/api/items/1/hours');
+    // The first and the last snapshot are 24 hours apart, but on different weekdays.
+    expect(hours.body[0]).toEqual({ weekday: 1, hour: 12, avgMin: 1000, count: 1 });
   });
 
   it('validates input and answers 404 for untracked items', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { formatGold, type HeatCell, type PricePoint } from '@ah/shared';
+import { formatGold, type PricePoint } from '@ah/shared';
 import { compact, formatDateTime, formatDay } from '../lib/format.ts';
 import { Money } from './ui.tsx';
 
@@ -78,12 +78,25 @@ export function Sparkline({ values, width = 96, height = 28 }: { values: number[
 
 const HEIGHT = 300;
 const PAD = { top: 16, right: 16, bottom: 28, left: 56 };
+/** Smallest distance in pixels between two dates on the time axis. */
+const MIN_TICK_GAP = 56;
+
+/** Groups point indexes into runs without a longer pause than maxGap. */
+export function splitAtGaps(times: number[], maxGap: number): number[][] {
+  const runs: number[][] = [];
+  times.forEach((t, i) => {
+    if (i === 0 || t - times[i - 1] > maxGap) runs.push([i]);
+    else runs[runs.length - 1].push(i);
+  });
+  return runs;
+}
 
 /**
  * Lowest price and market price over time. Two series, one axis (both are prices).
  * Hover, touch or the arrow keys move a crosshair with the exact values.
+ * The line breaks where no price was stored for longer than maxGap (milliseconds).
  */
-export function PriceChart({ points }: { points: PricePoint[] }) {
+export function PriceChart({ points, maxGap }: { points: PricePoint[]; maxGap: number }) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
 
@@ -102,13 +115,18 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
     const innerH = HEIGHT - PAD.top - PAD.bottom;
     const x = (t: number) => PAD.left + (t1 === t0 ? innerW / 2 : ((t - t0) / (t1 - t0)) * innerW);
     const y = (v: number) => PAD.top + (1 - (v - yMin) / (yMax - yMin)) * innerH;
-    const line = (key: 'min' | 'market') => points.map((p, i) => `${i ? 'L' : 'M'}${x(times[i]).toFixed(1)},${y(p[key]).toFixed(1)}`).join('');
-    const area = `${line('min')}L${x(t1).toFixed(1)},${PAD.top + innerH}L${x(t0).toFixed(1)},${PAD.top + innerH}Z`;
+    const segments = splitAtGaps(times, maxGap);
+    const line = (key: 'min' | 'market') =>
+      segments.map((seg) => seg.map((i, n) => `${n ? 'L' : 'M'}${x(times[i]).toFixed(1)},${y(points[i][key]).toFixed(1)}`).join('')).join('');
+    // A point with gaps on both sides has no line, so it is drawn as a dot.
+    const alone = segments.filter((seg) => seg.length === 1).map((seg) => seg[0]);
     const time = timeTicks(t0, t1);
-    // Drop a tick that would crowd the chart edges.
-    const xTicks = time.ticks.filter((t) => x(t) > PAD.left + 18 && x(t) < width - PAD.right - 18);
-    return { times, x, y, ticks: ticks.filter((t) => t >= yMin && t <= yMax), xTicks, unit: time.unit, minPath: line('min'), marketPath: line('market'), area, innerH };
-  }, [points, width]);
+    // Skip ticks that would crowd the chart edges or, on narrow screens, each other.
+    const inside = time.ticks.filter((t) => x(t) > PAD.left + 18 && x(t) < width - PAD.right - 18);
+    const every = inside.length > 1 ? Math.ceil(MIN_TICK_GAP / (x(inside[1]) - x(inside[0]))) : 1;
+    const xTicks = inside.filter((_, i) => i % every === 0);
+    return { times, x, y, ticks: ticks.filter((t) => t >= yMin && t <= yMax), xTicks, unit: time.unit, minPath: line('min'), marketPath: line('market'), alone, innerH };
+  }, [points, width, maxGap]);
 
   if (!geo) return null;
 
@@ -173,9 +191,11 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
               </text>
             </g>
           ))}
-          <path className="area s1" d={geo.area} />
           <path className="line s2" d={geo.marketPath} />
           <path className="line s1" d={geo.minPath} />
+          {geo.alone.map((i) => (
+            <circle key={i} className="dot s1" cx={geo.x(geo.times[i])} cy={geo.y(points[i].min)} r={2.5} />
+          ))}
           <circle className="dot s1" cx={geo.x(geo.times[geo.times.length - 1])} cy={geo.y(last.min)} r={4} />
           {p && (
             <g className="crosshair">
@@ -197,91 +217,6 @@ export function PriceChart({ points }: { points: PricePoint[] }) {
             <span className="muted">{p.quantity.toLocaleString('en-US')} listed</span>
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-// --- Heatmap -----------------------------------------------------------------
-
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-// Sequential blue ramp for a dark surface: cheap recedes toward the surface, expensive is bright.
-const RAMP = ['#104281', '#184f95', '#1c5cab', '#256abf', '#2a78d6', '#3987e5', '#5598e7', '#6da7ec', '#86b6ef'];
-
-/** Moves UTC weekday/hour cells into the viewer's own time zone. */
-export function toLocalCells(cells: HeatCell[], offsetMinutes = -new Date().getTimezoneOffset()): HeatCell[] {
-  const shift = Math.round(offsetMinutes / 60);
-  return cells.map((c) => {
-    const total = (c.weekday - 1) * 24 + c.hour + shift;
-    const wrapped = ((total % 168) + 168) % 168;
-    return { weekday: Math.floor(wrapped / 24) + 1, hour: wrapped % 24, avgMin: c.avgMin };
-  });
-}
-
-/** Average lowest price by weekday and hour, in local time. The cheapest slot is outlined. */
-export function Heatmap({ cells }: { cells: HeatCell[] }) {
-  const [hover, setHover] = useState<HeatCell | null>(null);
-  const local = useMemo(() => toLocalCells(cells), [cells]);
-  if (local.length === 0) return null;
-  const values = local.map((c) => c.avgMin);
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  const grid = new Map(local.map((c) => [`${c.weekday}-${c.hour}`, c]));
-  const best = local.reduce((a, b) => (b.avgMin < a.avgMin ? b : a));
-  const color = (v: number) => RAMP[hi === lo ? 0 : Math.round(((v - lo) / (hi - lo)) * (RAMP.length - 1))];
-  const label = (c: HeatCell) => `${DAYS[c.weekday - 1]} ${String(c.hour).padStart(2, '0')}:00`;
-
-  return (
-    <div className="heatmap">
-      <p className="heat-best">
-        Cheapest on average: <strong>{label(best)}</strong> (<Money copper={best.avgMin} />)
-      </p>
-      <div className="heat-grid" role="grid" aria-label="Average lowest price by weekday and hour, in your time zone">
-        <div className="heat-row" aria-hidden>
-          <span />
-          {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="heat-hour">
-              {h % 3 === 0 ? String(h).padStart(2, '0') : ''}
-            </span>
-          ))}
-        </div>
-        {DAYS.map((day, d) => (
-          <div key={day} role="row" className="heat-row">
-            <span className="heat-day" role="rowheader">
-              {day}
-            </span>
-            {Array.from({ length: 24 }, (_, h) => {
-              const c = grid.get(`${d + 1}-${h}`);
-              return (
-                <span
-                  key={h}
-                  role="gridcell"
-                  className={`heat-cell${c === best ? ' best' : ''}`}
-                  style={{ background: c ? color(c.avgMin) : undefined }}
-                  aria-label={c ? `${label(c)}: ${formatGold(c.avgMin)}` : `${day} ${h}:00: no data`}
-                  onPointerEnter={() => setHover(c ?? null)}
-                  onPointerLeave={() => setHover(null)}
-                />
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <div className="heat-footer">
-        <span className="heat-scale" aria-hidden>
-          Cheaper
-          <span className="heat-ramp" style={{ background: `linear-gradient(90deg, ${RAMP.join(',')})` }} />
-          Pricier
-        </span>
-        <span className="muted" role="status">
-          {hover ? (
-            <>
-              {label(hover)}: <Money copper={hover.avgMin} />
-            </>
-          ) : (
-            'Hover a square for the average price.'
-          )}
-        </span>
       </div>
     </div>
   );

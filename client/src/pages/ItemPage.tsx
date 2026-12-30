@@ -1,10 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { formatGold, parseGold, RANGES, type Range } from '@ah/shared';
-import { Heatmap, PriceChart } from '../components/charts.tsx';
+import { BuyTimes } from '../components/BuyTimes.tsx';
+import { PriceChart } from '../components/charts.tsx';
 import { Change, Empty, ErrorBox, ItemIcon, Loading, Money } from '../components/ui.tsx';
 import { formatDateTime, QUALITY_LABEL, timeAgo } from '../lib/format.ts';
-import { useCreateAlert, useHeatmap, useHistory, useItem, useMe, useToggleWatch } from '../lib/queries.ts';
+import { useCreateAlert, useHours, useHistory, useItem, useMe, useToggleWatch } from '../lib/queries.ts';
+import { useTitle } from '../lib/useTitle.ts';
+
+const HOUR = 3_600_000;
+/** Prices normally arrive every few hours, and as one point per day in the longer ranges. */
+const MAX_GAP: Record<Range, number> = { '24h': 18 * HOUR, '7d': 18 * HOUR, '30d': 36 * HOUR, '90d': 36 * HOUR };
 
 export function ItemPage() {
   const id = Number(useParams().id);
@@ -12,15 +18,16 @@ export function ItemPage() {
   const range = (Object.keys(RANGES) as Range[]).includes(params.get('range') as Range) ? (params.get('range') as Range) : '7d';
   const item = useItem(id);
   const history = useHistory(id, range);
-  const heatmap = useHeatmap(id);
+  const hours = useHours(id);
+  useTitle(item.data?.item.name);
   const [showTable, setShowTable] = useState(false);
 
-  if (item.isPending) return <Loading />;
+  if (item.isPending) return <Loading tall />;
   if (item.error || !item.data) {
     return (
       <div className="page narrow">
         <ErrorBox error={item.error} />
-        <Link to="/">← Back to the market</Link>
+        <Link to="/">Back to the market</Link>
       </div>
     );
   }
@@ -29,42 +36,43 @@ export function ItemPage() {
 
   return (
     <div className="page wide">
-      <Link to="/" className="back">
-        ← Market
-      </Link>
       <header className="item-head">
         <ItemIcon item={info} size={56} />
         <div>
           <h1 className={`item-name q-${info.quality.toLowerCase()}`}>{info.name}</h1>
           <p className="muted">
-            {QUALITY_LABEL[info.quality] ?? info.quality} · {info.itemClass || 'Commodity'}
-            {current && ` · updated ${timeAgo(current.snapshotAt)}`}
+            {QUALITY_LABEL[info.quality] ?? info.quality} {(info.itemClass || 'commodity').toLowerCase()}
+            {current && `, updated ${timeAgo(current.snapshotAt)}`}
           </p>
         </div>
         <WatchButton itemId={id} watched={watched} />
       </header>
 
-      <section className="stats" aria-label="Price summary">
-        <Stat label="Lowest price now" value={<Money copper={current?.minPrice ?? null} />} sub="cheapest listing" />
-        <Stat label="Market price" value={<Money copper={current?.marketPrice ?? null} />} sub={<><Change value={stats.change24h} /> in 24h · average of the cheapest 25%</>} />
-        <Stat
-          label="Listed"
-          value={current ? current.quantity.toLocaleString('en-US') : '–'}
-          sub={current ? `in ${current.auctions} auctions` : ''}
-        />
-        <Stat label="7-day average" value={<Money copper={stats.avg7d} />} sub="of the lowest price" />
-        <Stat
-          label="30-day range"
-          value={
-            <span className="range-value">
-              <Money copper={stats.low30d} /> – <Money copper={stats.high30d} />
-            </span>
-          }
-          sub="lowest to highest"
-        />
-      </section>
+      <div className="item-top">
+        <dl className="price-facts" aria-label="Price summary">
+          <Stat className="now" label="Lowest price" value={<Money copper={current?.minPrice ?? null} />} />
+          <Stat
+            label="Market price"
+            value={
+              <>
+                <Money copper={current?.marketPrice ?? null} /> {stats.change24h !== null && <Change value={stats.change24h} />}
+              </>
+            }
+            sub={`Average of the cheapest 25%${stats.change24h !== null ? ', change in 24 hours' : ''}`}
+          />
+          <Stat label="Listed" value={current ? current.quantity.toLocaleString('en-US') : '–'} sub={current ? `In ${current.auctions} auctions` : ''} />
+          <Stat label="7-day average" value={<Money copper={stats.avg7d} />} />
+          <Stat
+            label="30-day range"
+            value={
+              <>
+                <Money copper={stats.low30d} /> – <Money copper={stats.high30d} />
+              </>
+            }
+          />
+        </dl>
 
-      <section className="card">
+        <section className="history">
         <div className="toolbar">
           <h2>Price history</h2>
           <div className="segmented" role="group" aria-label="Time range">
@@ -75,12 +83,12 @@ export function ItemPage() {
             ))}
           </div>
         </div>
-        {history.isPending && <Loading />}
+        {history.isPending && <Loading tall />}
         <ErrorBox error={history.error} />
         {history.data && history.data.length < 2 && <Empty>Not enough history yet. Check back after a few more updates.</Empty>}
         {history.data && history.data.length >= 2 && (
           <>
-            <PriceChart points={history.data} />
+            <PriceChart points={history.data} maxGap={MAX_GAP[range]} />
             <button className="link-button small" onClick={() => setShowTable((s) => !s)} aria-expanded={showTable}>
               {showTable ? 'Hide table' : 'Show as table'}
             </button>
@@ -119,12 +127,13 @@ export function ItemPage() {
         )}
       </section>
 
-      <div className="item-grid">
-        <section className="card">
+      </div>
+
+      <div className="item-more">
+        <section>
           <h2>Best time to buy</h2>
-          <p className="muted small">Average lowest price by weekday and hour over the last two weeks, in your time zone.</p>
-          {/* With only a few cells filled the pattern means nothing, so wait for more data. */}
-          {heatmap.data && heatmap.data.length >= 48 ? <Heatmap cells={heatmap.data} /> : <Empty>Needs more price history first.</Empty>}
+          {hours.isPending ? <Loading tall /> : <BuyTimes hours={hours.data ?? []} />}
+          <ErrorBox error={hours.error} />
         </section>
         <AlertForm itemId={id} itemName={info.name} currentPrice={current?.minPrice ?? null} />
       </div>
@@ -132,12 +141,12 @@ export function ItemPage() {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub: React.ReactNode }) {
+function Stat({ label, value, sub, className = '' }: { label: string; value: React.ReactNode; sub?: string; className?: string }) {
   return (
-    <div className="card stat">
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
-      <span className="muted small">{sub}</span>
+    <div className={`stat ${className}`}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      {sub && <dd className="muted small">{sub}</dd>}
     </div>
   );
 }
@@ -147,14 +156,14 @@ function WatchButton({ itemId, watched }: { itemId: number; watched: boolean }) 
   const toggle = useToggleWatch(itemId);
   if (!me) {
     return (
-      <Link className="button ghost" to={`/sign-in?next=/items/${itemId}`}>
-        ☆ Watch
+      <Link className="button" to={`/sign-in?next=/items/${itemId}`}>
+        Watch
       </Link>
     );
   }
   return (
-    <button className={`button ${watched ? 'primary' : 'ghost'}`} aria-pressed={watched} onClick={() => toggle.mutate(!watched)} disabled={toggle.isPending}>
-      {watched ? '★ Watching' : '☆ Watch'}
+    <button className={`button ${watched ? 'primary' : ''}`} aria-pressed={watched} onClick={() => toggle.mutate(!watched)} disabled={toggle.isPending}>
+      {watched ? 'Watching' : 'Watch'}
     </button>
   );
 }
@@ -175,7 +184,7 @@ function AlertForm({ itemId, itemName, currentPrice }: { itemId: number; itemNam
   }
 
   return (
-    <section className="card" id="alert">
+    <section id="alert">
       <h2>Price alert</h2>
       {!me ? (
         <p className="muted">

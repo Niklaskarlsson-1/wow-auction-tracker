@@ -5,6 +5,7 @@ import { MarketTable, type SortKey } from '../components/MarketTable.tsx';
 import { Change, Empty, ErrorBox, ItemLink, Loading, Money } from '../components/ui.tsx';
 import { compact, timeAgo } from '../lib/format.ts';
 import { useMarket, useOverview } from '../lib/queries.ts';
+import { useTitle } from '../lib/useTitle.ts';
 
 const PAGE_SIZE = 25;
 const SORTS: SortKey[] = ['value', 'price', 'change', 'quantity', 'name'];
@@ -16,6 +17,7 @@ export function MarketPage() {
   const q = params.get('q') ?? '';
   const [text, setText] = useState(q);
 
+  useTitle('EU auction house prices');
   const overview = useOverview();
   const market = useMarket({ q: q || undefined, sort, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
 
@@ -40,30 +42,27 @@ export function MarketPage() {
 
   return (
     <div className="page wide">
-      <header className="page-head">
-        <div>
-          <p className="eyebrow">{o?.snapshotAt ? (o.source === 'blizzard' ? 'EU commodities' : 'Demo market') : 'Auction house'}</p>
-          <h1>Auction house prices</h1>
-        </div>
-        {o?.snapshotAt && (
-          <p className="muted freshness">
-            <span className="live-dot" aria-hidden /> Updated {timeAgo(o.snapshotAt)} · {o.itemCount.toLocaleString('en-US')} items ·{' '}
-            {compact(o.totalQuantity)} units listed
-          </p>
-        )}
+      <header>
+        <h1>{o?.snapshotAt && o.source === 'demo' ? 'Demo market prices' : 'EU auction house prices'}</h1>
+        <p className="lead">
+          {o?.snapshotAt
+            ? `Updated ${timeAgo(o.snapshotAt)}. ${o.itemCount.toLocaleString('en-US')} items and ${compact(o.totalQuantity)} units listed.`
+            : 'Commodity prices in World of Warcraft.'}
+        </p>
       </header>
 
       <ErrorBox error={overview.error} />
       {o && !o.snapshotAt && <Empty>No prices yet. The first fetch fills this page in.</Empty>}
 
-      {o && (o.gainers.length > 0 || o.losers.length > 0) && (
-        <section className="movers" aria-label="Biggest movers in the last 24 hours">
-          <Movers title="Biggest gains · market price, 24h" rows={o.gainers} />
-          <Movers title="Biggest drops · market price, 24h" rows={o.losers} />
-        </section>
+      {/* Takes up its space while loading, so the table below doesn't jump. */}
+      {(overview.isPending || (o && (o.gainers.length > 0 || o.losers.length > 0))) && (
+        <div className="movers" aria-busy={overview.isPending}>
+          <Movers title="Up most in 24 hours" rows={o?.gainers} />
+          <Movers title="Down most in 24 hours" rows={o?.losers} />
+        </div>
       )}
 
-      <section className="card">
+      <section className="all-items">
         <div className="toolbar">
           <h2>All items</h2>
           <label className="search">
@@ -81,7 +80,7 @@ export function MarketPage() {
             </select>
           </label>
         </div>
-        {market.isPending && <Loading />}
+        {market.isPending && <Loading tall />}
         <ErrorBox error={market.error} />
         {market.data && market.data.rows.length === 0 && q && <Empty>No items match “{q}”.</Empty>}
         {market.data && market.data.rows.length === 0 && !q && o?.snapshotAt && <Empty>No items yet.</Empty>}
@@ -94,14 +93,14 @@ export function MarketPage() {
               onSort={(key) => update({ sort: key === 'value' ? null : key, page: null })}
             />
             <nav className="pager" aria-label="Pages">
-              <button className="button small ghost" disabled={page <= 1} onClick={() => update({ page: page - 1 > 1 ? String(page - 1) : null })}>
-                ← Previous
+              <button className="button small" disabled={page <= 1} onClick={() => update({ page: page - 1 > 1 ? String(page - 1) : null })}>
+                Previous
               </button>
-              <span className="muted small">
-                Page {page} of {pages} · {market.data.total} items
+              <span className="muted">
+                Page {page} of {pages}
               </span>
-              <button className="button small ghost" disabled={page >= pages} onClick={() => update({ page: String(page + 1) })}>
-                Next →
+              <button className="button small" disabled={page >= pages} onClick={() => update({ page: String(page + 1) })}>
+                Next
               </button>
             </nav>
           </>
@@ -111,23 +110,20 @@ export function MarketPage() {
   );
 }
 
-function Movers({ title, rows }: { title: string; rows: MarketRow[] }) {
+function Movers({ title, rows }: { title: string; rows?: MarketRow[] }) {
   return (
-    <div className="card movers-card">
+    <section>
       <h2>{title}</h2>
-      {rows.length === 0 ? (
-        <p className="muted small">Nothing moved much.</p>
-      ) : (
-        <ol>
-          {rows.map((r) => (
-            <li key={r.id}>
-              <ItemLink item={r} />
-              <Money copper={r.marketPrice} />
-              <Change value={r.change24h} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
+      {rows?.length === 0 && <p className="muted">Nothing moved much.</p>}
+      <ol>
+        {rows?.map((r) => (
+          <li key={r.id}>
+            <ItemLink item={r} />
+            <Money copper={r.marketPrice} />
+            <Change value={r.change24h} />
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

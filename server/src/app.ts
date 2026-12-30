@@ -92,8 +92,14 @@ export function createApp(deps: AppDeps) {
   app.use('/api', api);
 
   if (deps.clientDist && existsSync(deps.clientDist)) {
+    // Vite puts a hash of the content in these file names, so a changed file always gets a new address.
+    app.use('/assets', express.static(path.join(deps.clientDist, 'assets'), { immutable: true, maxAge: '1y' }), (_req, res) => {
+      res.sendStatus(404);
+    });
     app.use(express.static(deps.clientDist, { index: false, maxAge: '1h' }));
-    app.get('/{*path}', (_req, res) => res.sendFile(path.join(deps.clientDist!, 'index.html')));
+    app.get('/{*path}', (_req, res) => {
+      res.set('Cache-Control', 'no-cache').sendFile(path.join(deps.clientDist!, 'index.html'), { cacheControl: false });
+    });
   }
 
   app.use(errorHandler);

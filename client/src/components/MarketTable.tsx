@@ -9,7 +9,7 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: 'name', label: 'Item' },
   { key: 'price', label: 'Lowest price', numeric: true },
   { key: 'quantity', label: 'Listed', numeric: true },
-  { key: 'change', label: 'Market 24h', numeric: true },
+  { key: 'change', label: '24h', numeric: true },
 ];
 
 interface Props {
@@ -22,8 +22,7 @@ interface Props {
 /** Items with price, volume, 24h change of the market price and a 7-day trend. Column headers sort when onSort is given. */
 export function MarketTable({ rows, sort, onSort, caption }: Props) {
   return (
-    <div className="table-wrap">
-      <table className="market-table">
+    <table className="market-table">
         <caption className="visually-hidden">{caption}</caption>
         <thead>
           <tr>
@@ -50,10 +49,13 @@ export function MarketTable({ rows, sort, onSort, caption }: Props) {
               <td>
                 <ItemLink item={r} />
               </td>
-              <td className="num">
+              <td className="num price">
                 <Money copper={r.minPrice} />
               </td>
-              <td className="num">{compact(r.quantity)}</td>
+              <td className="num listed">
+                {compact(r.quantity)}
+                <span className="unit"> listed</span>
+              </td>
               <td className="num">
                 <Change value={r.change24h} />
               </td>
@@ -63,7 +65,6 @@ export function MarketTable({ rows, sort, onSort, caption }: Props) {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+    </table>
   );
 }

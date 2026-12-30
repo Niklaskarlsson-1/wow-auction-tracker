@@ -23,7 +23,7 @@ describe('MarketPage', () => {
     renderApp(<MarketPage />);
 
     expect(await screen.findByText(/Updated 10 minutes ago/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Biggest gains · market price, 24h' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Up most in 24 hours' })).toBeInTheDocument();
     expect(await screen.findByRole('table', { name: 'Auction house items' })).toBeInTheDocument();
   });
 
@@ -55,7 +55,7 @@ describe('ItemPage', () => {
         { t: '2026-11-30T10:00:00Z', min: 1_400_000, market: 1_500_000, quantity: 800 },
         { t: '2026-11-30T11:00:00Z', min: 1_500_000, market: 1_600_000, quantity: 900 },
       ],
-      'GET /items/1/heatmap': [{ weekday: 1, hour: 10, avgMin: 1_400_000 }],
+      'GET /items/1/hours': [{ weekday: 1, hour: 10, avgMin: 1_400_000, count: 1 }],
       ...extra,
     });
 
@@ -64,6 +64,7 @@ describe('ItemPage', () => {
     renderApp(<ItemPage />, { route: '/items/1', path: '/items/:id' });
 
     expect(await screen.findByRole('heading', { name: 'Copper Ore' })).toBeInTheDocument();
+    expect(document.title).toBe('Copper Ore | Auction Ledger');
     expect(screen.getAllByText('150g').length).toBeGreaterThan(0);
     // The 24h change is measured on the market price, so it has to stand next to that price.
     expect(screen.getByText(/5%/).closest('.stat')).toHaveTextContent('Market price');
@@ -124,7 +125,7 @@ describe('RecipesPage', () => {
     renderApp(<RecipesPage />);
 
     const card = await screen.findByRole('article');
-    expect(within(card).getByText('▲ Profit')).toBeInTheDocument();
+    expect(within(card).getByText('Profit')).toBeInTheDocument();
     expect(within(card).getByText('26g 50s')).toBeInTheDocument();
   });
 

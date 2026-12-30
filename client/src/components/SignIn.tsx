@@ -11,7 +11,7 @@ export function SignInPanel({ title = 'Sign in', reason }: { title?: string; rea
   const next = encodeURIComponent(location.pathname + location.search);
 
   return (
-    <section className="card sign-in">
+    <section className="sign-in">
       <h1>{title}</h1>
       {reason && <p className="muted">{reason}</p>}
       {config?.battlenet && (

@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PricePoint } from '@ah/shared';
 import { mockApi, renderApp, row } from '../test/utils.tsx';
-import { Heatmap, niceTicks, PriceChart, timeTicks, toLocalCells } from './charts.tsx';
+import { buyTimes, toLocal } from '../lib/buyTimes.ts';
+import { BuyTimes } from './BuyTimes.tsx';
+import { niceTicks, PriceChart, splitAtGaps, timeTicks } from './charts.tsx';
 import { ItemPicker } from './ItemPicker.tsx';
 import { MarketTable } from './MarketTable.tsx';
 import { Change, Money } from './ui.tsx';
@@ -50,9 +52,8 @@ describe('chart helpers', () => {
     expect(week.ticks.every((t) => new Date(t).getHours() === 0)).toBe(true);
   });
 
-  it('moves heatmap cells from UTC into local time and wraps around the week', () => {
-    expect(toLocalCells([{ weekday: 7, hour: 23, avgMin: 5 }], 60)).toEqual([{ weekday: 1, hour: 0, avgMin: 5 }]);
-    expect(toLocalCells([{ weekday: 1, hour: 0, avgMin: 5 }], -120)).toEqual([{ weekday: 7, hour: 22, avgMin: 5 }]);
+  it('splits the line where prices are missing for too long', () => {
+    expect(splitAtGaps([0, 5, 10, 40, 80, 85], 20)).toEqual([[0, 1, 2], [3], [4, 5]]);
   });
 });
 
@@ -65,12 +66,12 @@ describe('PriceChart', () => {
   }));
 
   it('describes the latest values for screen readers', () => {
-    render(<PriceChart points={points} />);
+    render(<PriceChart points={points} maxGap={6 * 3_600_000} />);
     expect(screen.getByRole('img')).toHaveAccessibleName(/Latest lowest price 1g 50s, market price 1g 70s/);
   });
 
   it('shows exact values for a point when moving through it with the keyboard', () => {
-    render(<PriceChart points={points} />);
+    render(<PriceChart points={points} maxGap={6 * 3_600_000} />);
     const chart = screen.getByRole('img');
     fireEvent.keyDown(chart, { key: 'Home' });
     expect(screen.getByRole('status')).toHaveTextContent('100 listed');
@@ -81,18 +82,49 @@ describe('PriceChart', () => {
   });
 });
 
-describe('Heatmap', () => {
-  it('names the cheapest time and labels every cell', () => {
-    const cells = [
-      { weekday: 2, hour: 4, avgMin: 9_000 },
-      { weekday: 5, hour: 19, avgMin: 15_000 },
-    ];
+describe('best time to buy', () => {
+  beforeEach(() => {
     vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
-    render(<Heatmap cells={cells} />);
+  });
 
-    expect(screen.getByText('Tue 04:00')).toBeInTheDocument();
-    expect(screen.getByRole('gridcell', { name: 'Fri 19:00: 1g 50s' })).toBeInTheDocument();
-    expect(screen.getAllByRole('gridcell')).toHaveLength(7 * 24);
+  /** Four price checks per day of the week, one in each quarter of the day. Nights and Tuesdays are cheaper. */
+  const hours = (count: number) =>
+    Array.from({ length: 28 }, (_, i) => {
+      const weekday = Math.floor(i / 4) + 1;
+      const hour = (i % 4) * 6;
+      return { weekday, hour, avgMin: 10_000 - (hour === 0 ? 1_000 : 0) - (weekday === 2 ? 2_000 : 0), count };
+    });
+
+  it('moves hours from UTC into local time and wraps around the week', () => {
+    expect(toLocal([{ weekday: 7, hour: 23, avgMin: 5, count: 1 }], 60)).toEqual([{ weekday: 1, hour: 0, avgMin: 5, count: 1 }]);
+    expect(toLocal([{ weekday: 1, hour: 0, avgMin: 5, count: 1 }], -120)).toEqual([{ weekday: 7, hour: 22, avgMin: 5, count: 1 }]);
+  });
+
+  it('weighs hours by their number of price checks and is not fooled by a spike', () => {
+    const { parts } = buyTimes([
+      { weekday: 1, hour: 1, avgMin: 100, count: 2 },
+      { weekday: 2, hour: 2, avgMin: 120, count: 1 },
+      { weekday: 3, hour: 3, avgMin: 9_000, count: 1 },
+    ]);
+    // 100, 100, 120 and a spike at 9,000: the middle of the four is 110.
+    expect(parts[0]).toMatchObject({ price: 110, count: 4 });
+  });
+
+  it('names the cheapest time of day and weekday, and says how many checks it is based on', () => {
+    render(<BuyTimes hours={hours(1)} />);
+    expect(screen.getByText(/from 28 price checks/)).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: /Cheapest: Night, 00–06, 8% below average/ })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: /Cheapest: Tuesday, 18% below average/ })).toBeInTheDocument();
+  });
+
+  it('does not name a winner when prices are about the same', () => {
+    render(<BuyTimes hours={hours(1).map((h) => ({ ...h, avgMin: 10_000 }))} />);
+    expect(screen.getByRole('table', { name: 'Time of day: about the same price' })).toBeInTheDocument();
+  });
+
+  it('waits until there are enough price checks', () => {
+    render(<BuyTimes hours={hours(1).slice(0, 8)} />);
+    expect(screen.getByText('Needs more price history first.')).toBeInTheDocument();
   });
 });
 
@@ -118,6 +150,27 @@ describe('ItemPicker', () => {
     expect(await screen.findByRole('option', { name: /Copper Bar/ })).toBeInTheDocument();
     await userEvent.keyboard('{ArrowDown}{Enter}');
 
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+  });
+
+  it('does not offer results for the previous word while typing a new one', async () => {
+    mockApi({
+      'GET /market/items': (_body: unknown, url: URL) => {
+        const found = url.searchParams.get('q') === 'silk' ? row({ id: 2, name: 'Silk Cloth' }) : row();
+        return { rows: [found], total: 1 };
+      },
+    });
+    const onPick = vi.fn();
+    renderApp(<ItemPicker label="Item" onPick={onPick} />);
+    const input = screen.getByRole('combobox', { name: 'Item' });
+
+    await userEvent.type(input, 'copper');
+    await screen.findByRole('option', { name: /Copper Ore/ });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'silk{Enter}');
+    expect(onPick).not.toHaveBeenCalled();
+
+    await userEvent.click(await screen.findByRole('option', { name: /Silk Cloth/ }));
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
   });
 });

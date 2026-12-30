@@ -4,8 +4,10 @@ import { ItemPicker } from '../components/ItemPicker.tsx';
 import { RequireUser } from '../components/SignIn.tsx';
 import { Empty, ErrorBox, ItemIcon, ItemLink, Loading, Money, fieldError } from '../components/ui.tsx';
 import { useDeleteRecipe, useRecipes, useSaveRecipe } from '../lib/queries.ts';
+import { useTitle } from '../lib/useTitle.ts';
 
 export function RecipesPage() {
+  useTitle('Crafting calculator');
   return (
     <RequireUser reason="Sign in to save crafting recipes and see what they earn at today's prices.">
       <Recipes />
@@ -46,7 +48,7 @@ function RecipeCard({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) 
   const verdict = recipe.profit === null ? 'unknown' : recipe.profit > 0 ? 'good' : 'bad';
 
   return (
-    <article className="card recipe">
+    <article className="recipe">
       <header className="recipe-head">
         <div>
           <h2>{recipe.name}</h2>
@@ -55,7 +57,7 @@ function RecipeCard({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) 
           </p>
         </div>
         <div className={`profit ${verdict}`}>
-          <span className="profit-label">{verdict === 'bad' ? '▼ Loss' : verdict === 'good' ? '▲ Profit' : 'Profit'}</span>
+          <span className="profit-label">{verdict === 'bad' ? 'Loss' : verdict === 'good' ? 'Profit' : 'Profit'}</span>
           <Money copper={recipe.profit} className="profit-value" />
           {margin !== null && <span className="small">{margin > 0 ? '+' : ''}{margin}% on cost</span>}
         </div>
@@ -109,10 +111,10 @@ function RecipeCard({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) 
       </table>
       {recipe.profit === null && <p className="muted small">Some items have no listings right now, so the result can't be calculated.</p>}
       <div className="row">
-        <button className="button small ghost" onClick={onEdit}>
+        <button className="button small" onClick={onEdit}>
           Edit
         </button>
-        <button className="button small ghost danger-text" onClick={() => remove.mutate(recipe.id)} disabled={remove.isPending}>
+        <button className="button small danger-text" onClick={() => remove.mutate(recipe.id)} disabled={remove.isPending}>
           Delete
         </button>
       </div>
@@ -150,7 +152,7 @@ function RecipeEditor({ recipe, onDone }: { recipe?: Recipe; onDone: () => void 
   const err = (key: string) => fieldError(key, errors, save.error);
 
   return (
-    <form className="card form recipe-editor" onSubmit={submit} noValidate aria-label={recipe ? `Edit ${recipe.name}` : 'New recipe'}>
+    <form className="form recipe-editor" onSubmit={submit} noValidate aria-label={recipe ? `Edit ${recipe.name}` : 'New recipe'}>
       <h2>{recipe ? 'Edit recipe' : 'New recipe'}</h2>
       <div className="field">
         <label htmlFor="recipe-name">Name</label>
@@ -213,7 +215,7 @@ function RecipeEditor({ recipe, onDone }: { recipe?: Recipe; onDone: () => void 
         <button className="button primary" disabled={save.isPending}>
           {save.isPending ? 'Saving…' : 'Save recipe'}
         </button>
-        <button type="button" className="button ghost" onClick={onDone}>
+        <button type="button" className="button" onClick={onDone}>
           Cancel
         </button>
       </div>

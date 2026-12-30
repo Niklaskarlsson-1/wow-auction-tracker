@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null; key: 
   render() {
     if (this.state.error) {
       return (
-        <section className="page narrow center">
+        <section className="page narrow">
           <h1>Something went wrong</h1>
           <p className="muted">This page could not be shown. Please reload.</p>
           <button className="button primary" onClick={() => window.location.reload()}>

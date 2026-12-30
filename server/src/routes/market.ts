@@ -30,9 +30,9 @@ export function marketRoutes({ market }: Ctx) {
     res.json(await market.history(id, range));
   });
 
-  r.get('/items/:id/heatmap', async (req, res) => {
+  r.get('/items/:id/hours', async (req, res) => {
     const { id } = parse(idParam, req.params);
-    res.json(await market.heatmap(id));
+    res.json(await market.hours(id));
   });
 
   return r;

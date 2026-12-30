@@ -26,7 +26,9 @@ export function ItemPicker({ label, onPick, placeholder = 'Search items…', hid
   }, [text]);
 
   const { data, isFetching } = useItemSearch(debounced);
-  const results = debounced.trim().length >= 2 ? (data?.rows ?? []) : [];
+  // Until the search has caught up with the typing, the old results are for another word.
+  const upToDate = debounced === text;
+  const results = upToDate && text.trim().length >= 2 ? (data?.rows ?? []) : [];
   const show = open && text.trim().length >= 2;
 
   function choose(item: ItemSummary) {
@@ -89,7 +91,7 @@ export function ItemPicker({ label, onPick, placeholder = 'Search items…', hid
               <Money copper={item.minPrice} />
             </li>
           ))}
-          {results.length === 0 && <li className="picker-empty">{isFetching ? 'Searching…' : 'No items found.'}</li>}
+          {results.length === 0 && <li className="picker-empty">{isFetching || !upToDate ? 'Searching…' : 'No items found.'}</li>}
         </ul>
       )}
     </div>

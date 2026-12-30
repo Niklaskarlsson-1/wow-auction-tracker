@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { formatGold, splitCopper, type ItemSummary } from '@ah/shared';
 import { ApiError } from '../lib/api.ts';
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+/** With tall it keeps room for the content, so the page doesn't jump when it arrives. */
+export function Loading({ label = 'Loading…', tall }: { label?: string; tall?: boolean }) {
   return (
-    <div className="loading" role="status">
-      <span className="spinner" aria-hidden />
+    <div className={`loading${tall ? ' tall' : ''}`} role="status">
       {label}
     </div>
   );
@@ -85,7 +85,7 @@ export function Change({ value }: { value: number | null }) {
   const dir = value > 0 ? 'up' : value < 0 ? 'down' : 'flat';
   return (
     <span className={`change ${dir}`}>
-      <span aria-hidden>{dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'}</span>
+      <span aria-hidden>{dir === 'up' ? '▲' : dir === 'down' ? '▼' : ''}</span>
       {value > 0 ? '+' : ''}
       {value.toFixed(1)}%
     </span>

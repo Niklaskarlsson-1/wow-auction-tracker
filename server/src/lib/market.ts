@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import {
   percentChange,
   RANGES,
-  type HeatCell,
+  type HourPrice,
   type ItemDetails,
   type ItemSummary,
   type MarketOverview,
@@ -27,7 +27,7 @@ interface CachedMarket {
 
 /**
  * Read side of the market. The full list of rows is rebuilt once per snapshot
- * (about once an hour) and kept in memory, so listings and search stay fast.
+ * (a few times a day) and kept in memory, so listings and search stay fast.
  */
 export class MarketService {
   private cache: CachedMarket | null = null;
@@ -60,6 +60,9 @@ export class MarketService {
     const before = dayAgo
       ? new Map((await this.prisma.hourlyPrice.findMany({ where: { snapshotId: dayAgo.id } })).map((h) => [h.itemId, Number(h.marketPrice)]))
       : new Map<number, number>();
+    // Only well traded items are stored in each snapshot. An item has to be there both times to get
+    // a change: otherwise one overpriced listing that comes or goes looks like a crash or a boom.
+    const now = new Set((await this.prisma.hourlyPrice.findMany({ where: { takenAt: latestAt }, select: { itemId: true } })).map((h) => h.itemId));
 
     const sparkStart = new Date(Math.floor(latestAt.getTime() / DAY) * DAY - 6 * DAY);
     const spark = new Map<number, number[]>();
@@ -75,7 +78,7 @@ export class MarketService {
       const p = prices.get(item.id);
       if (!p) continue;
       const min = Number(p.minPrice);
-      const old = before.get(item.id);
+      const old = now.has(item.id) ? before.get(item.id) : undefined;
       rows.push({
         ...toSummary(item),
         minPrice: min,
@@ -94,8 +97,11 @@ export class MarketService {
     const { rows, value } = await this.rows();
     const needle = q.q?.toLowerCase();
     const filtered = needle ? rows.filter((r) => r.name.toLowerCase().includes(needle)) : rows;
+    // Items that were not well traded yesterday too come after the rest. That keeps a handful of
+    // listings at the gold cap from topping the list. With no snapshot to compare with, all rank alike.
+    const isNew = (r: MarketRow) => Number(r.change24h === null);
     const sorters: Record<typeof q.sort, (a: MarketRow, b: MarketRow) => number> = {
-      value: (a, b) => (value.get(b.id) ?? 0) - (value.get(a.id) ?? 0),
+      value: (a, b) => isNew(a) - isNew(b) || (value.get(b.id) ?? 0) - (value.get(a.id) ?? 0),
       price: (a, b) => b.minPrice - a.minPrice,
       change: (a, b) => (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity),
       quantity: (a, b) => b.quantity - a.quantity,
@@ -159,10 +165,24 @@ export class MarketService {
     };
   }
 
-  /** Hourly points for up to 7 days, daily points beyond that. */
+  /**
+   * Hourly points for up to 7 days, daily points beyond that. Less traded items are not stored
+   * in every snapshot, so the current price is added when the stored history ends before it.
+   */
   async history(id: number, range: Range): Promise<PricePoint[]> {
     const ref = (await this.latestTakenAt()) ?? new Date();
     const days = RANGES[range];
+    const points = await this.storedHistory(id, ref, days);
+    const latest = await this.prisma.latestPrice.findUnique({ where: { itemId: id } });
+    const last = points.at(-1);
+    const step = days <= 7 ? 1 : DAY; // A daily point covers its whole day.
+    if (latest && (!last || new Date(last.t).getTime() + step <= latest.takenAt.getTime())) {
+      points.push({ t: latest.takenAt.toISOString(), min: Number(latest.minPrice), market: Number(latest.marketPrice), quantity: Number(latest.quantity) });
+    }
+    return points;
+  }
+
+  private async storedHistory(id: number, ref: Date, days: number): Promise<PricePoint[]> {
     if (days <= 7) {
       const rows = await this.prisma.hourlyPrice.findMany({
         where: { itemId: id, takenAt: { gt: new Date(ref.getTime() - days * DAY) } },
@@ -178,16 +198,17 @@ export class MarketService {
   }
 
   /** Average minimum price per weekday and hour (UTC) over the stored hourly history. */
-  async heatmap(id: number): Promise<HeatCell[]> {
-    const rows = await this.prisma.$queryRaw<{ weekday: number; hour: number; avg: bigint }[]>`
+  async hours(id: number): Promise<HourPrice[]> {
+    const rows = await this.prisma.$queryRaw<{ weekday: number; hour: number; avg: bigint; count: number }[]>`
       SELECT EXTRACT(ISODOW FROM "takenAt" AT TIME ZONE 'UTC')::int AS weekday,
              EXTRACT(HOUR FROM "takenAt" AT TIME ZONE 'UTC')::int AS hour,
-             ROUND(AVG("minPrice"))::bigint AS avg
+             ROUND(AVG("minPrice"))::bigint AS avg,
+             COUNT(*)::int AS count
       FROM "HourlyPrice"
       WHERE "itemId" = ${id}
       GROUP BY 1, 2
       ORDER BY 1, 2`;
-    return rows.map((r) => ({ weekday: r.weekday, hour: r.hour, avgMin: Number(r.avg) }));
+    return rows.map((r) => ({ weekday: r.weekday, hour: r.hour, avgMin: Number(r.avg), count: r.count }));
   }
 
   async summaries(ids: number[]): Promise<Map<number, ItemSummary>> {

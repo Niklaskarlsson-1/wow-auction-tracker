@@ -24,7 +24,6 @@ export function Layout() {
       <header className="site-header">
         <div className="header-inner">
           <Link to="/" className="brand">
-            <span className="brand-coin" aria-hidden />
             Auction Ledger
           </Link>
           <nav className="nav" aria-label="Main">
@@ -35,9 +34,12 @@ export function Layout() {
             <NavLink to="/alerts">Alerts</NavLink>
             <NavLink to="/recipes">Recipes</NavLink>
           </nav>
-          <div className="header-search">
-            <ItemPicker label="Search items" hideLabel placeholder="Search items…" onPick={(item) => navigate(`/items/${item.id}`)} />
-          </div>
+          {/* The market page has its own search, which filters the table. */}
+          {pathname !== '/' && (
+            <div className="header-search">
+              <ItemPicker label="Search items" hideLabel placeholder="Search items…" onPick={(item) => navigate(`/items/${item.id}`)} />
+            </div>
+          )}
           <div className="header-user">
             {me ? (
               <>
@@ -50,19 +52,18 @@ export function Layout() {
                 </button>
               </>
             ) : (
-              <NavLink to="/sign-in" className="button small primary">
+              <NavLink to="/sign-in" className="button small">
                 Sign in
               </NavLink>
             )}
           </div>
         </div>
+        {overview?.source === 'demo' && overview.snapshotAt && (
+          <div className="demo-banner">
+            Demo market: item names and prices are generated. Add Blizzard API keys to track the real EU auction house.
+          </div>
+        )}
       </header>
-
-      {overview?.source === 'demo' && overview.snapshotAt && (
-        <div className="demo-banner">
-          Demo market: item names and prices are generated. Add Blizzard API keys to track the real EU auction house.
-        </div>
-      )}
 
       <main id="main">
         <ErrorBoundary resetKey={pathname}>
@@ -72,10 +73,9 @@ export function Layout() {
 
       <footer className="site-footer">
         <p>
-          {overview?.snapshotAt ? `Prices updated ${timeAgo(overview.snapshotAt)} · ` : ''}
-          Auction Ledger is a portfolio project and is not affiliated with Blizzard Entertainment.
+          Auction Ledger is a portfolio project and is not affiliated with Blizzard Entertainment. World of Warcraft and Battle.net are
+          trademarks of Blizzard Entertainment, Inc.
         </p>
-        <p className="muted small">World of Warcraft and Battle.net are trademarks of Blizzard Entertainment, Inc.</p>
       </footer>
     </div>
   );
@@ -106,7 +106,7 @@ function NotificationBell() {
   return (
     <div className="bell" ref={ref}>
       <button className="icon-button" onClick={toggle} aria-expanded={open} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
           <path d="M12 3a6 6 0 0 0-6 6v3.5L4.5 16h15L18 12.5V9a6 6 0 0 0-6-6Zm-2 15a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
         {unread > 0 && <span className="bell-count">{unread}</span>}

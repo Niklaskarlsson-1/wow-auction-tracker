@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type {
   Alert,
   AlertInput,
-  HeatCell,
+  HourPrice,
   ItemDetails,
   MarketOverview,
   MarketPage,
@@ -85,8 +85,8 @@ export const useHistory = (id: number, range: Range) =>
     placeholderData: keepPreviousData,
   });
 
-export const useHeatmap = (id: number) =>
-  useQuery({ queryKey: ['item', id, 'heatmap'], queryFn: () => api<HeatCell[]>(`/items/${id}/heatmap`), staleTime: MARKET_STALE });
+export const useHours = (id: number) =>
+  useQuery({ queryKey: ['item', id, 'hours'], queryFn: () => api<HourPrice[]>(`/items/${id}/hours`), staleTime: MARKET_STALE });
 
 // --- Watchlist, alerts, notifications ------------------------------------------
 

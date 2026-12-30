@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App.tsx';
 import { ApiError } from './lib/api.ts';
+import '@fontsource-variable/libre-franklin/wght.css';
 import './styles.css';
 
 const queryClient = new QueryClient({
